@@ -1,0 +1,10 @@
+data/
+.venv/
+__pycache__/
+ket_qua/
+
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+Thumbs.db
