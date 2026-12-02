@@ -94,6 +94,8 @@ cot_va_khoa_ghep:
     ty_le_tiem_du_lieu: 'ty_le_tiem_du_lieu'
     nhom_thieu_dinh_duong: 'nhom_thieu_dinh_duong'
     thang: 'thang'
+    dat_moc_50pct: 'dat_moc_50pct'
+    ty_le_tu_vong_tren_100k: 'ty_le_tu_vong_tren_100k'
 
 chuan_hoa_danh_muc:
   anh_xa_ten_quoc_gia:
