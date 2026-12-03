@@ -1,36 +1,55 @@
+# ==============================================================================
+# CAU HINH DU AN PHAN TICH COVID-19 VA AN NINH LUONG THUC TOAN CAU
+# Vi tri: cau_hinh.yaml (thu muc goc kho ma, cung cap voi chay.py)
+# Quy uoc: Toan bo duong dan la duong dan tuong doi tinh tu thu muc goc kho ma.
+# ==============================================================================
+
+# Thong tin chung cua du an, danh sach thanh vien va hat giong ngau nhien (seed)
+# - nhom: ma nhom dang chuoi 2 chu so (VD: '33')
+# - thanh_vien: danh sach MSSV dang chuoi
+# - cau_hoi: cau hoi phan tich chinh (chuoi van ban)
+# - seed: so nguyen (int) co dinh de bao dam tinh tai lap khi chay lai
 du_an:
-  nhom: '33'                    
-  thanh_vien:                             
+  nhom: '33'
+  thanh_vien:
     - '25280027'
     - '25280052'
     - '25280078'
   cau_hoi: >-
     Trong giai đoạn 12/2020 – 03/2022, tỷ lệ bao phủ tiêm đủ liều vắc xin COVID-19,
-    khả năng đạt mốc 50% dân số tiêm đủ liều và tỷ lệ tử vong COVID-19 
+    khả năng đạt mốc 50% dân số tiêm đủ liều và tỷ lệ tử vong COVID-19
     chênh lệch bao nhiêu lần giữa nhóm quốc gia
     có tỷ lệ thiếu dinh dưỡng cao (>= 15%) so với nhóm thấp (< 5%)?
-  seed: 20262                              
+  seed: 20262
 
+# Duong dan doc/ghi du lieu theo luong mot chieu: raw -> interim -> processed -> ket_qua
+# Dinh dang hop le: chuoi duong dan tuong doi (khong dung duong dan tuyet doi C:\ hay /home/)
 duong_dan:
+  # Thu muc va tep du lieu tho (CHI DOC, khong ghi de)
   raw_dir: 'data/raw'
   external_dir: 'data/external'
   tep_covid_tho: 'data/raw/covid-vaccination-vs-death_ratio.csv'
   tep_food_tho: 'data/raw/Food_Supply_Quantity_kg_Data.csv'
 
+  # Thu muc va tep trung gian / du lieu sach (sinh ra tu ma)
   interim_dir: 'data/interim'
   processed_dir: 'data/processed'
   tep_da_hop_nhat_tam: 'data/interim/du_lieu_hop_nhat.csv'
   tep_du_lieu_sach: 'data/processed/du_lieu_sach.csv'
 
+  # Thu muc va tep ket qua dau ra (hinh PNG, bang CSV, JSON tom tat va nhat ky)
   ket_qua_dir: 'ket_qua'
   thu_muc_hinh: 'ket_qua/hinh'
   thu_muc_bang: 'ket_qua/bang'
   tep_tom_tat: 'ket_qua/tom_tat.json'
   tep_nhat_ky: 'ket_qua/nhat_ky.log'
 
+# Tham so doc du lieu va danh sach nguon dung de ghi vao ket_qua/tom_tat.json
+# - ma_hoa: bang ma doc CSV ('utf-8-sig' de tu dong xu ly ky tu BOM)
+# - nguon_du_lieu: danh sach dict gom 3 khoa bat buoc: ten (str), loai ('csv'|'json'), duong_dan (str)
 doc_du_lieu:
-  ma_hoa: 'utf-8-sig'                      
-  nguon_du_lieu:                       
+  ma_hoa: 'utf-8-sig'
+  nguon_du_lieu:
     - ten: 'Ty le tu vong va do phu vaccine cua cac nuoc tren the gioi'
       loai: 'csv'
       duong_dan: 'data/raw/covid-vaccination-vs-death_ratio.csv'
@@ -38,12 +57,16 @@ doc_du_lieu:
       loai: 'csv'
       duong_dan: 'data/raw/Food_Supply_Quantity_kg_Data.csv'
 
+# Khai bao khoa ghep, danh sach cot bat buoc, cot loai bo, khoa khu trung va ten cot nghiep vu
+# - kieu_ghep: kieu merge cua pandas ('left', 'inner', 'right', 'outer')
+# - kiem_tra_quan_he: rang buoc validate cua pandas ('many_to_one' de chan no dong)
 cot_va_khoa_ghep:
   khoa_trai_covid: 'country'
   khoa_phai_food: 'Country'
-  kieu_ghep: 'left'                       
-  kiem_tra_quan_he: 'many_to_one'         
+  kieu_ghep: 'left'
+  kiem_tra_quan_he: 'many_to_one'
 
+  # Danh sach cot bat buoc phai co trong tep COVID (thieu cot -> phat ThieuCotError)
   cot_bat_buoc_covid:
     - 'country'
     - 'iso_code'
@@ -54,6 +77,7 @@ cot_va_khoa_ghep:
     - 'population'
     - 'ratio'
 
+  # Danh sach cot bat buoc phai co trong tep Food (thieu cot -> phat ThieuCotError)
   cot_bat_buoc_food:
     - 'Country'
     - 'Undernourished'
@@ -61,6 +85,7 @@ cot_va_khoa_ghep:
     - 'Animal Products'
     - 'Vegetal Products'
 
+  # Cac cot rac hoac cot trung ngu nghia cu can loai bo truoc khi hop nhat
   cot_loai_bo_covid:
     - 'Unnamed: 0'
   cot_loai_bo_food:
@@ -71,12 +96,14 @@ cot_va_khoa_ghep:
     - 'Active'
     - 'Unit (all except Population)'
 
+  # Khoa logic dung cho buoc khu trung lap tren tung bang
   khoa_khu_trung_covid:
     - 'country'
     - 'date'
   khoa_khu_trung_food:
     - 'Country'
 
+  # Anh xa ten cot goc dung trong ma nghiep vu (tranh hardcode ten cot trong file .py)
   cot_nghiep_vu:
     ngay: 'date'
     ma_iso: 'iso_code'
@@ -90,6 +117,7 @@ cot_va_khoa_ghep:
     thuc_pham_dong_vat: 'Animal Products'
     thuc_pham_thuc_vat: 'Vegetal Products'
 
+  # Ten cac cot dan xuat tao moi (snake_case khong dau) trong lam_sach.py va phan_tich.py
   cot_tao_moi:
     ty_le_tiem_du_lieu: 'ty_le_tiem_du_lieu'
     nhom_thieu_dinh_duong: 'nhom_thieu_dinh_duong'
@@ -97,6 +125,9 @@ cot_va_khoa_ghep:
     dat_moc_50pct: 'dat_moc_50pct'
     ty_le_tu_vong_tren_100k: 'ty_le_tu_vong_tren_100k'
 
+# Quy tac chuan hoa ten danh muc quoc gia truoc khi ghep bang
+# - anh_xa_ten_quoc_gia: dict dang {'ten_ben_covid': 'ten_chuan_ben_food'}
+# - ky_tu_nhieu_can_xoa: danh sach ky tu thua can loai khoi ten quoc gia (VD: 'Taiwan*')
 chuan_hoa_danh_muc:
   anh_xa_ten_quoc_gia:
     'Bolivia (Plurinational State of)': 'Bolivia'
@@ -106,33 +137,52 @@ chuan_hoa_danh_muc:
   ky_tu_nhieu_can_xoa:
     - '*'
 
+# Nguong lam sach cho bang COVID-19 (LamSachCovid)
+# - ngay_bat_dau, ngay_ket_thuc: chuoi ngay dinh dang 'YYYY-MM-DD'
+# - new_deaths_toi_thieu: so ca tu vong/ngay toi thieu (int, don vi: ca; gia tri am cat ve 0)
+# - ty_le_tiem_toi_thieu, ty_le_tiem_toi_da: mien hop le cua ty le tiem chung (float, don vi: %)
 lam_sach_covid:
   ngay_bat_dau: '2020-12-13'
   ngay_ket_thuc: '2022-03-29'
 
-  new_deaths_toi_thieu: 0                  
+  new_deaths_toi_thieu: 0
   ty_le_tiem_toi_thieu: 0.0
-  ty_le_tiem_toi_da: 100.0               
+  ty_le_tiem_toi_da: 100.0
 
+# Nguong lam sach va phan nhom cho bang Food (LamSachFood)
+# - chuoi_nguong_thap: chuoi ky hieu nguong trong cot Undernourished (VD: '<2.5')
+# - gia_tri_thay_the_nguong_thap: gia tri so dai dien sau quy doi (float, don vi: %)
+# - loai_thieu_dinh_duong_null_khi_phan_nhom: bool (true = tach rieng nhom 'Khong ro' khi so sanh)
+# - nguong_dinh_duong_thap, nguong_dinh_duong_cao: moc cat phan tang thieu dinh duong (float, don vi: %)
+# - nhan_nhom: ten hien thi cua 4 nhom thieu dinh duong (chuoi khong dau)
 lam_sach_food:
   chuoi_nguong_thap: '<2.5'
   gia_tri_thay_the_nguong_thap: 2.4
   loai_thieu_dinh_duong_null_khi_phan_nhom: true
 
-  nguong_dinh_duong_thap: 5.0             
-  nguong_dinh_duong_cao: 15.0              
+  nguong_dinh_duong_thap: 5.0
+  nguong_dinh_duong_cao: 15.0
   nhan_nhom:
     thap: 'Thap (<5%)'
     trung_binh: 'Trung binh (5-<15%)'
     cao: 'Cao (>=15%)'
     khong_ro: 'Khong ro'
 
+# Tham so tinh chi so phan tich (BoPhanTichCovid)
+# - moc_bao_phu_muc_tieu_pct: nguong danh gia dat moc tiem du lieu (float, don vi: %)
+# - he_so_tu_vong_dan_so: mau so chuan hoa ty le tu vong (int, don vi: nguoi -> tren 100.000 dan)
 phan_tich:
-  moc_bao_phu_muc_tieu_pct: 50.0           
-  he_so_tu_vong_dan_so: 100000              
+  moc_bao_phu_muc_tieu_pct: 50.0
+  he_so_tu_vong_dan_so: 100000
 
+# Cau hinh xuat bieu do (BoVeBieuDo)
+# - dpi: do phan giai anh xuat ra (int >= 150 theo Muc 5.7)
+# - dinh_dang: dinh dang tep anh ('png')
+# - kich_thuoc_mac_dinh: [chieu_rong, chieu_cao] (don vi: inch)
+# - phong_chu_co: co chu mac dinh tren bieu do (int, don vi: pt)
+# - bang_mau_nhom: anh xa ma mau HEX (#RRGGBB) cho dung 4 nhan trong lam_sach_food.nhan_nhom
 bieu_do:
-  dpi: 150                               
+  dpi: 150
   dinh_dang: 'png'
   kich_thuoc_mac_dinh: [10, 6]
   phong_chu_co: 11
