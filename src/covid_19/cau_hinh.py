@@ -51,14 +51,14 @@ class CauHinhDuAn:
     def __init__(self, du_lieu_goc: dict[str, Any]) -> None:
         """Khởi tạo và kiểm tra tính hợp lệ của từ điển cấu hình.
 
-        Args:
+        Tham số:
             du_lieu_goc: Từ điển cấu hình đọc từ tệp YAML hoặc dữ liệu kiểm thử.
 
-        Raises:
+        Ngoại lệ:
             LoiCauHinhError: Khi dữ liệu đầu vào không phải dict hoặc sai quy tắc.
         """
         if not isinstance(du_lieu_goc, dict):
-            raise LoiCauHinhError("Dữ liệu cấu hình đầu vào phải là kiểu dict.")
+            raise LoiCauHinhError("Du lieu cau hinh dau vao phai la kieu dict.")
         self.du_lieu_goc: dict[str, Any] = dict(du_lieu_goc)
         self.kiem_tra_hop_le()
         self.seed: int = int(self.du_lieu_goc["du_an"]["seed"])
@@ -67,39 +67,39 @@ class CauHinhDuAn:
     def tu_tep_yaml(cls, duong_dan: str | Path) -> CauHinhDuAn:
         """Đọc tệp cấu hình YAML và khởi tạo đối tượng CauHinhDuAn.
 
-        Args:
+        Tham số:
             duong_dan: Đường dẫn tới tệp cau_hinh.yaml.
 
-        Returns:
+        Trả về:
             Đối tượng CauHinhDuAn đã được kiểm tra hợp lệ.
 
-        Raises:
+        Ngoại lệ:
             LoiCauHinhError: Khi tệp không tồn tại, lỗi đọc hoặc sai cú pháp YAML.
         """
         if not isinstance(duong_dan, (str, Path)):
-            raise LoiCauHinhError("Đường dẫn tệp cấu hình phải là kiểu str hoặc Path.")
+            raise LoiCauHinhError("Duong dan tep cau hinh phai la kieu str hoac Path.")
         path = Path(duong_dan)
         if not path.is_file():
-            raise LoiCauHinhError(f"Không tìm thấy tệp cấu hình: '{path}'.")
+            raise LoiCauHinhError(f"Khong tim thay tep cau hinh: '{path}'.")
         try:
             with path.open("r", encoding="utf-8-sig") as tep:
                 du_lieu = yaml.safe_load(tep)
         except (OSError, yaml.YAMLError) as exc:
             raise LoiCauHinhError(
-                f"Lỗi khi đọc hoặc phân tích tệp YAML '{path}': {exc}"
+                f"Loi khi doc hoac phan tich tep YAML '{path}': {exc}"
             ) from exc
         if not isinstance(du_lieu, dict) or not du_lieu:
             raise LoiCauHinhError(
-                f"Tệp cấu hình '{path}' rỗng hoặc không phải từ điển hợp lệ."
+                f"Tep cau hinh '{path}' rong hoac khong phai tu dien hop le."
             )
         doi_tuong = cls(du_lieu)
-        logger.info("Đã nạp tệp cấu hình '%s': %r", path, doi_tuong)
+        logger.info("Da nap tep cau hinh '%s': %r", path, doi_tuong)
         return doi_tuong
 
     def __repr__(self) -> str:
         """Trả về chuỗi mô tả ngắn gọn trạng thái cấu hình để ghi nhật ký.
 
-        Returns:
+        Trả về:
             Chuỗi chứa mã nhóm, giá trị seed và thư mục dữ liệu thô.
         """
         nhom = self.du_lieu_goc["du_an"]["nhom"]
@@ -112,7 +112,7 @@ class CauHinhDuAn:
     def duong_dan_tho(self) -> Path:
         """Trả về đường dẫn thư mục chứa dữ liệu thô.
 
-        Returns:
+        Trả về:
             Đối tượng Path trỏ tới thư mục dữ liệu thô trong cấu hình.
         """
         return Path(self.du_lieu_goc["duong_dan"]["raw_dir"])
@@ -121,7 +121,7 @@ class CauHinhDuAn:
     def duong_dan_sach(self) -> Path:
         """Trả về đường dẫn tệp dữ liệu sạch sau xử lý.
 
-        Returns:
+        Trả về:
             Đối tượng Path trỏ tới tệp dữ liệu sạch trong cấu hình.
         """
         return Path(self.du_lieu_goc["duong_dan"]["tep_du_lieu_sach"])
@@ -130,7 +130,7 @@ class CauHinhDuAn:
     def duong_dan_ket_qua(self) -> Path:
         """Trả về đường dẫn thư mục gốc chứa các kết quả đầu ra.
 
-        Returns:
+        Trả về:
             Đối tượng Path trỏ tới thư mục kết quả trong cấu hình.
         """
         return Path(self.du_lieu_goc["duong_dan"]["ket_qua_dir"])
@@ -139,7 +139,7 @@ class CauHinhDuAn:
     def anh_xa_quoc_gia(self) -> dict[str, str]:
         """Trả về bản sao bảng ánh xạ chuẩn hóa tên quốc gia.
 
-        Returns:
+        Trả về:
             Từ điển bản sao ánh xạ tên quốc gia từ nguồn COVID sang nguồn Food.
         """
         return dict(self.du_lieu_goc["chuan_hoa_danh_muc"]["anh_xa_ten_quoc_gia"])
@@ -153,7 +153,7 @@ class CauHinhDuAn:
     def _kiem_tra_chuoi_khong_rong(ten_khoa: str, gia_tri: Any) -> str:
         """Kiểm tra giá trị là chuỗi không rỗng và trả về chuỗi đã cắt khoảng trắng."""
         if not isinstance(gia_tri, str) or not gia_tri.strip():
-            raise LoiCauHinhError(f"Khóa '{ten_khoa}' phải là chuỗi không rỗng.")
+            raise LoiCauHinhError(f"Khoa '{ten_khoa}' phai la chuoi khong rong.")
         return gia_tri.strip()
 
     @classmethod
@@ -166,7 +166,7 @@ class CauHinhDuAn:
             or chuoi[1:2] == ":"
         ):
             raise LoiCauHinhError(
-                f"Đường dẫn '{ten_khoa}' phải là đường dẫn tương đối: '{gia_tri}'."
+                f"Duong dan '{ten_khoa}' phai la duong dan tuong doi: '{gia_tri}'."
             )
 
     def _kiem_tra_du_an(self) -> None:
@@ -177,12 +177,14 @@ class CauHinhDuAn:
 
         thanh_vien = du_an.get("thanh_vien")
         if not isinstance(thanh_vien, list) or not thanh_vien:
-            raise LoiCauHinhError("Khóa 'du_an.thanh_vien' phải là list không rỗng.")
+            raise LoiCauHinhError("Khoa 'du_an.thanh_vien' phai la list khong rong.")
+        for chi_so, tv in enumerate(thanh_vien):
+            self._kiem_tra_chuoi_khong_rong(f"du_an.thanh_vien[{chi_so}]", tv)
 
         seed = du_an.get("seed")
         if not isinstance(seed, int) or isinstance(seed, bool):
             raise LoiCauHinhError(
-                "Khóa 'du_an.seed' phải là số nguyên (int) và không phải bool."
+                "Khoa 'du_an.seed' phai la so nguyen (int) va khong phai bool."
             )
 
     def _kiem_tra_duong_dan(self) -> None:
@@ -190,7 +192,7 @@ class CauHinhDuAn:
         duong_dan = self.du_lieu_goc["duong_dan"]
         for khoa in KHOA_DUONG_DAN_BAT_BUOC:
             if khoa not in duong_dan:
-                raise LoiCauHinhError(f"Khối 'duong_dan' thiếu khóa bắt buộc '{khoa}'.")
+                raise LoiCauHinhError(f"Khoi 'duong_dan' thieu khoa bat buoc '{khoa}'.")
         for khoa, gia_tri in duong_dan.items():
             self._kiem_tra_duong_dan_tuong_doi(f"duong_dan.{khoa}", gia_tri)
 
@@ -202,17 +204,17 @@ class CauHinhDuAn:
         nguon_du_lieu = doc_du_lieu.get("nguon_du_lieu")
         if not isinstance(nguon_du_lieu, list) or not nguon_du_lieu:
             raise LoiCauHinhError(
-                "Khóa 'doc_du_lieu.nguon_du_lieu' phải là list không rỗng."
+                "Khoa 'doc_du_lieu.nguon_du_lieu' phai la list khong rong."
             )
         for chi_so, nguon in enumerate(nguon_du_lieu):
             if not isinstance(nguon, dict):
                 raise LoiCauHinhError(
-                    f"Phần tử thứ {chi_so} trong 'nguon_du_lieu' phải là dict."
+                    f"Phan tu thu {chi_so} trong 'nguon_du_lieu' phai la dict."
                 )
             for truong in ("ten", "loai", "duong_dan"):
                 if truong not in nguon:
                     raise LoiCauHinhError(
-                        f"Phần tử thứ {chi_so} trong 'nguon_du_lieu' thiếu '{truong}'."
+                        f"Phan tu thu {chi_so} trong 'nguon_du_lieu' thieu '{truong}'."
                     )
                 self._kiem_tra_chuoi_khong_rong(
                     f"doc_du_lieu.nguon_du_lieu[{chi_so}].{truong}",
@@ -238,14 +240,14 @@ class CauHinhDuAn:
         kieu_ghep = cot_va_khoa.get("kieu_ghep")
         if kieu_ghep not in KIEU_GHEP_HOP_LE:
             raise LoiCauHinhError(
-                f"Khóa 'kieu_ghep' không hợp lệ: '{kieu_ghep}'. "
-                f"Chỉ chấp nhận: {sorted(KIEU_GHEP_HOP_LE)}."
+                f"Khoa 'kieu_ghep' khong hop le: '{kieu_ghep}'. "
+                f"Chi chap nhan: {sorted(KIEU_GHEP_HOP_LE)}."
             )
         quan_he = cot_va_khoa.get("kiem_tra_quan_he")
         if quan_he not in QUAN_HE_GHEP_HOP_LE:
             raise LoiCauHinhError(
-                f"Khóa 'kiem_tra_quan_he' không hợp lệ: '{quan_he}'. "
-                f"Chỉ chấp nhận: {sorted(QUAN_HE_GHEP_HOP_LE)}."
+                f"Khoa 'kiem_tra_quan_he' khong hop le: '{quan_he}'. "
+                f"Chi chap nhan: {sorted(QUAN_HE_GHEP_HOP_LE)}."
             )
 
         for khoa_list in (
@@ -257,30 +259,30 @@ class CauHinhDuAn:
             gia_tri_list = cot_va_khoa.get(khoa_list)
             if not isinstance(gia_tri_list, list) or not gia_tri_list:
                 raise LoiCauHinhError(
-                    f"Khóa 'cot_va_khoa_ghep.{khoa_list}' phải là list không rỗng."
+                    f"Khoa 'cot_va_khoa_ghep.{khoa_list}' phai la list khong rong."
                 )
 
         for khoa_bo in ("cot_loai_bo_covid", "cot_loai_bo_food"):
             if khoa_bo in cot_va_khoa and not isinstance(cot_va_khoa[khoa_bo], list):
                 raise LoiCauHinhError(
-                    f"Khóa 'cot_va_khoa_ghep.{khoa_bo}' phải là kiểu list."
+                    f"Khoa 'cot_va_khoa_ghep.{khoa_bo}' phai la kieu list."
                 )
 
         for khoa_dict in ("cot_nghiep_vu", "cot_tao_moi"):
             gia_tri_dict = cot_va_khoa.get(khoa_dict)
             if not isinstance(gia_tri_dict, dict) or not gia_tri_dict:
                 raise LoiCauHinhError(
-                    f"Khóa 'cot_va_khoa_ghep.{khoa_dict}' phải là dict không rỗng."
+                    f"Khoa 'cot_va_khoa_ghep.{khoa_dict}' phai la dict khong rong."
                 )
 
         chuan_hoa = self.du_lieu_goc["chuan_hoa_danh_muc"]
         if not isinstance(chuan_hoa.get("anh_xa_ten_quoc_gia"), dict):
             raise LoiCauHinhError(
-                "Khóa 'chuan_hoa_danh_muc.anh_xa_ten_quoc_gia' phải là dict."
+                "Khoa 'chuan_hoa_danh_muc.anh_xa_ten_quoc_gia' phai la dict."
             )
         if not isinstance(chuan_hoa.get("ky_tu_nhieu_can_xoa"), list):
             raise LoiCauHinhError(
-                "Khóa 'chuan_hoa_danh_muc.ky_tu_nhieu_can_xoa' phải là list."
+                "Khoa 'chuan_hoa_danh_muc.ky_tu_nhieu_can_xoa' phai la list."
             )
 
     def _kiem_tra_lam_sach(self) -> dict[str, str]:
@@ -290,18 +292,18 @@ class CauHinhDuAn:
         ngay_kt_raw = lam_sach_covid.get("ngay_ket_thuc")
         if ngay_bd_raw is None or ngay_kt_raw is None:
             raise LoiCauHinhError(
-                "Khối 'lam_sach_covid' thiếu 'ngay_bat_dau' hoặc 'ngay_ket_thuc'."
+                "Khoi 'lam_sach_covid' thieu 'ngay_bat_dau' hoac 'ngay_ket_thuc'."
             )
         try:
             ngay_bd = datetime.strptime(str(ngay_bd_raw).strip(), "%Y-%m-%d")
             ngay_kt = datetime.strptime(str(ngay_kt_raw).strip(), "%Y-%m-%d")
         except ValueError as exc:
             raise LoiCauHinhError(
-                "Ngày trong 'lam_sach_covid' phải đúng định dạng YYYY-MM-DD."
+                "Ngay trong 'lam_sach_covid' phai dung dinh dang YYYY-MM-DD."
             ) from exc
         if ngay_bd > ngay_kt:
             raise LoiCauHinhError(
-                f"ngay_bat_dau ({ngay_bd_raw}) không được lớn hơn "
+                f"ngay_bat_dau ({ngay_bd_raw}) khong duoc lon hon "
                 f"ngay_ket_thuc ({ngay_kt_raw})."
             )
         for khoa_so in (
@@ -311,14 +313,14 @@ class CauHinhDuAn:
         ):
             if not self._la_so(lam_sach_covid.get(khoa_so)):
                 raise LoiCauHinhError(
-                    f"Khóa 'lam_sach_covid.{khoa_so}' phải là số (int/float)."
+                    f"Khoa 'lam_sach_covid.{khoa_so}' phai la so (int/float)."
                 )
         if (
             lam_sach_covid["ty_le_tiem_toi_thieu"]
             >= lam_sach_covid["ty_le_tiem_toi_da"]
         ):
             raise LoiCauHinhError(
-                "'ty_le_tiem_toi_thieu' phải nhỏ hơn 'ty_le_tiem_toi_da'."
+                "'ty_le_tiem_toi_thieu' phai nho hon 'ty_le_tiem_toi_da'."
             )
 
         lam_sach_food = self.du_lieu_goc["lam_sach_food"]
@@ -328,31 +330,31 @@ class CauHinhDuAn:
         )
         if not self._la_so(lam_sach_food.get("gia_tri_thay_the_nguong_thap")):
             raise LoiCauHinhError(
-                "Khóa 'lam_sach_food.gia_tri_thay_the_nguong_thap' phải là số."
+                "Khoa 'lam_sach_food.gia_tri_thay_the_nguong_thap' phai la so."
             )
         if not isinstance(
             lam_sach_food.get("loai_thieu_dinh_duong_null_khi_phan_nhom"), bool
         ):
             raise LoiCauHinhError(
-                "Khóa 'loai_thieu_dinh_duong_null_khi_phan_nhom' phải là bool."
+                "Khoa 'loai_thieu_dinh_duong_null_khi_phan_nhom' phai la bool."
             )
         nguong_thap = lam_sach_food.get("nguong_dinh_duong_thap")
         nguong_cao = lam_sach_food.get("nguong_dinh_duong_cao")
         if not self._la_so(nguong_thap) or not self._la_so(nguong_cao):
             raise LoiCauHinhError(
-                "'nguong_dinh_duong_thap' và 'nguong_dinh_duong_cao' phải là số."
+                "'nguong_dinh_duong_thap' va 'nguong_dinh_duong_cao' phai la so."
             )
         if nguong_thap >= nguong_cao:
             raise LoiCauHinhError(
-                "'nguong_dinh_duong_thap' phải nhỏ hơn 'nguong_dinh_duong_cao'."
+                "'nguong_dinh_duong_thap' phai nho hon 'nguong_dinh_duong_cao'."
             )
         nhan_nhom = lam_sach_food.get("nhan_nhom")
         if not isinstance(nhan_nhom, dict):
-            raise LoiCauHinhError("Khóa 'lam_sach_food.nhan_nhom' phải là dict.")
+            raise LoiCauHinhError("Khoa 'lam_sach_food.nhan_nhom' phai la dict.")
         for khoa_nhan in NHAN_NHOM_BAT_BUOC:
             if khoa_nhan not in nhan_nhom:
                 raise LoiCauHinhError(
-                    f"Khóa 'lam_sach_food.nhan_nhom' thiếu '{khoa_nhan}'."
+                    f"Khoa 'lam_sach_food.nhan_nhom' thieu '{khoa_nhan}'."
                 )
             self._kiem_tra_chuoi_khong_rong(
                 f"lam_sach_food.nhan_nhom.{khoa_nhan}",
@@ -366,17 +368,17 @@ class CauHinhDuAn:
         moc_bao_phu = phan_tich.get("moc_bao_phu_muc_tieu_pct")
         if not self._la_so(moc_bao_phu) or not (0 < moc_bao_phu <= 100):
             raise LoiCauHinhError(
-                "'moc_bao_phu_muc_tieu_pct' phải là số trong khoảng (0, 100]."
+                "'moc_bao_phu_muc_tieu_pct' phai la so trong khoang (0, 100]."
             )
         he_so_tu_vong = phan_tich.get("he_so_tu_vong_dan_so")
         if not self._la_so(he_so_tu_vong) or he_so_tu_vong <= 0:
-            raise LoiCauHinhError("'he_so_tu_vong_dan_so' phải là số dương (> 0).")
+            raise LoiCauHinhError("'he_so_tu_vong_dan_so' phai la so duong (> 0).")
 
         bieu_do = self.du_lieu_goc["bieu_do"]
         dpi = bieu_do.get("dpi")
         if not isinstance(dpi, int) or isinstance(dpi, bool) or dpi < DPI_TOI_THIEU:
             raise LoiCauHinhError(
-                f"Khóa 'bieu_do.dpi' phải là số nguyên >= {DPI_TOI_THIEU}."
+                f"Khoa 'bieu_do.dpi' phai la so nguyen >= {DPI_TOI_THIEU}."
             )
         self._kiem_tra_chuoi_khong_rong("bieu_do.dinh_dang", bieu_do.get("dinh_dang"))
         kich_thuoc = bieu_do.get("kich_thuoc_mac_dinh")
@@ -386,19 +388,19 @@ class CauHinhDuAn:
             or not all(self._la_so(gt) and gt > 0 for gt in kich_thuoc)
         ):
             raise LoiCauHinhError(
-                "'bieu_do.kich_thuoc_mac_dinh' phải là list gồm đúng 2 số dương."
+                "'bieu_do.kich_thuoc_mac_dinh' phai la list gom dung 2 so duong."
             )
         phong_chu = bieu_do.get("phong_chu_co")
         if not self._la_so(phong_chu) or phong_chu <= 0:
-            raise LoiCauHinhError("'bieu_do.phong_chu_co' phải là số dương (> 0).")
+            raise LoiCauHinhError("'bieu_do.phong_chu_co' phai la so duong (> 0).")
 
         bang_mau = bieu_do.get("bang_mau_nhom")
         if not isinstance(bang_mau, dict):
-            raise LoiCauHinhError("Khóa 'bieu_do.bang_mau_nhom' phải là dict.")
+            raise LoiCauHinhError("Khoa 'bieu_do.bang_mau_nhom' phai la dict.")
         for nhan in nhan_nhom.values():
             if nhan not in bang_mau:
                 raise LoiCauHinhError(
-                    f"'bieu_do.bang_mau_nhom' thiếu màu cho nhãn '{nhan}'."
+                    f"'bieu_do.bang_mau_nhom' thieu mau cho nhan '{nhan}'."
                 )
             self._kiem_tra_chuoi_khong_rong(
                 f"bieu_do.bang_mau_nhom.{nhan}",
@@ -408,7 +410,7 @@ class CauHinhDuAn:
     def kiem_tra_hop_le(self) -> None:
         """Kiểm tra đầy đủ cấu trúc khóa, đường dẫn tương đối và ngưỡng cấu hình.
 
-        Raises:
+        Ngoại lệ:
             LoiCauHinhError: Khi thiếu khóa bắt buộc, sai kiểu, dùng đường dẫn
                 tuyệt đối hoặc các ngưỡng cấu hình mâu thuẫn nhau.
         """
@@ -417,7 +419,7 @@ class CauHinhDuAn:
                 self.du_lieu_goc[khoi], dict
             ):
                 raise LoiCauHinhError(
-                    f"Thiếu hoặc sai định dạng khối bắt buộc '{khoi}' (phải là dict)."
+                    f"Thieu hoac sai dinh dang khoi bat buoc '{khoi}' (phai la dict)."
                 )
         self._kiem_tra_du_an()
         self._kiem_tra_duong_dan()
