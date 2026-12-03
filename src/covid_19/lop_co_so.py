@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import logging
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -60,9 +60,7 @@ class BoLamSachCoSo(ABC):
             cau_hinh: Đối tượng CauHinhDuAn được nạp từ tệp cau_hinh.yaml.
         """
         self._cau_hinh = cau_hinh
-        self._thong_ke_gan_nhat: dict[str, int] = {
-            khoa: 0 for khoa in KHOA_THONG_KE
-        }
+        self._thong_ke_gan_nhat: dict[str, int] = {khoa: 0 for khoa in KHOA_THONG_KE}
 
     @property
     def thong_ke_gan_nhat(self) -> dict[str, int]:
@@ -94,10 +92,7 @@ class BoLamSachCoSo(ABC):
         Returns:
             Chuỗi gồm tên lớp thực thi và thống kê làm sạch gần nhất.
         """
-        return (
-            f"{self.__class__.__name__}"
-            f"(thong_ke_gan_nhat={self._thong_ke_gan_nhat})"
-        )
+        return f"{self.__class__.__name__}(thong_ke_gan_nhat={self._thong_ke_gan_nhat})"
 
     def kiem_tra_du_lieu_rong(self, df: pd.DataFrame) -> None:
         """Kiểm tra bảng dữ liệu có bị rỗng hoặc toàn giá trị thiếu hay không.
@@ -233,13 +228,9 @@ class BoLamSachCoSo(ABC):
             LoiDuAn: Khi vi phạm ràng buộc quan hệ ghép (ví dụ khóa phải bị trùng).
         """
         if df_covid is None or df_covid.empty or bool(df_covid.isna().all().all()):
-            raise DuLieuRongError(
-                "Bảng dữ liệu COVID (df_covid) rỗng hoặc toàn NaN."
-            )
+            raise DuLieuRongError("Bảng dữ liệu COVID (df_covid) rỗng hoặc toàn NaN.")
         if df_food is None or df_food.empty or bool(df_food.isna().all().all()):
-            raise DuLieuRongError(
-                "Bảng dữ liệu Food (df_food) rỗng hoặc toàn NaN."
-            )
+            raise DuLieuRongError("Bảng dữ liệu Food (df_food) rỗng hoặc toàn NaN.")
 
         du_lieu_goc = (
             cau_hinh.du_lieu_goc
