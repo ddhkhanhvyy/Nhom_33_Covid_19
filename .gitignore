@@ -5,6 +5,7 @@ ket_qua/
 
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 .vscode/
 Thumbs.db

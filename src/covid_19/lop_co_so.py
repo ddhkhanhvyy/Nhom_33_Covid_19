@@ -291,13 +291,15 @@ class BoLamSachCoSo(ABC):
         if khoa_phai != khoa_trai and khoa_phai in bang_ghep.columns:
             bang_ghep = bang_ghep.drop(columns=[khoa_phai])
 
-        if cot_nhom and cot_nhom in bang_ghep.columns and (
+        if (
+            cot_nhom
+            and cot_nhom in bang_ghep.columns
+            and (
                 isinstance(bang_ghep[cot_nhom].dtype, pd.CategoricalDtype)
                 and nhan_kr not in bang_ghep[cot_nhom].cat.categories
-            ):
-                bang_ghep[cot_nhom] = bang_ghep[cot_nhom].cat.add_categories(
-                    [nhan_kr]
-                )
+            )
+        ):
+            bang_ghep[cot_nhom] = bang_ghep[cot_nhom].cat.add_categories([nhan_kr])
 
         logger.info(
             "Hop nhat nguon thanh cong: df_covid=%d dong, df_food=%d dong -> "
