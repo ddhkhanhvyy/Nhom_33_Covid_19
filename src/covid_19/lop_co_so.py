@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 KHOA_THONG_KE: tuple[str, ...] = (
-    'gia_tri_thieu',
-    'ban_ghi_trung',
-    'kieu_sai',
-    'danh_muc_chuan_hoa',
+    "gia_tri_thieu",
+    "ban_ghi_trung",
+    "kieu_sai",
+    "danh_muc_chuan_hoa",
 )
 
 
@@ -104,9 +104,9 @@ class BoLamSachCoSo(ABC):
             DuLieuRongError: Khi df là None, không có dữ liệu hoặc toàn bộ ô là NaN.
         """
         if df is None or df.empty:
-            raise DuLieuRongError('Bang du lieu rong hoac khong ton tai (None).')
+            raise DuLieuRongError("Bang du lieu rong hoac khong ton tai (None).")
         if bool(df.isna().all().all()):
-            raise DuLieuRongError('Toan bo gia tri trong bang deu la NaN.')
+            raise DuLieuRongError("Toan bo gia tri trong bang deu la NaN.")
 
     def thong_ke_lam_sach(
         self,
@@ -128,21 +128,21 @@ class BoLamSachCoSo(ABC):
         """
         self.kiem_tra_du_lieu_rong(truoc)
         if sau is None:
-            raise DuLieuRongError('Bang du lieu sau lam sach khong ton tai (None).')
+            raise DuLieuRongError("Bang du lieu sau lam sach khong ton tai (None).")
 
         du_lieu_goc = (
             self._cau_hinh.du_lieu_goc
             if self._cau_hinh is not None and self._cau_hinh.du_lieu_goc
             else {}
         )
-        cot_va_khoa = du_lieu_goc.get('cot_va_khoa_ghep') or {}
-        chuan_hoa = du_lieu_goc.get('chuan_hoa_danh_muc') or {}
-        lam_sach_food = du_lieu_goc.get('lam_sach_food') or {}
+        cot_va_khoa = du_lieu_goc.get("cot_va_khoa_ghep") or {}
+        chuan_hoa = du_lieu_goc.get("chuan_hoa_danh_muc") or {}
+        lam_sach_food = du_lieu_goc.get("lam_sach_food") or {}
 
         gia_tri_thieu = int(truoc.isna().sum().sum())
 
-        khoa_covid = cot_va_khoa.get('khoa_khu_trung_covid') or []
-        khoa_food = cot_va_khoa.get('khoa_khu_trung_food') or []
+        khoa_covid = cot_va_khoa.get("khoa_khu_trung_covid") or []
+        khoa_food = cot_va_khoa.get("khoa_khu_trung_food") or []
         if khoa_covid and all(cot in truoc.columns for cot in khoa_covid):
             ban_ghi_trung = int(truoc.duplicated(subset=khoa_covid).sum())
         elif khoa_food and all(cot in truoc.columns for cot in khoa_food):
@@ -151,7 +151,7 @@ class BoLamSachCoSo(ABC):
             ban_ghi_trung = int(truoc.duplicated().sum())
 
         kieu_sai = 0
-        chuoi_nguong_thap = lam_sach_food.get('chuoi_nguong_thap')
+        chuoi_nguong_thap = lam_sach_food.get("chuoi_nguong_thap")
         cot_chung = [cot for cot in truoc.columns if cot in sau.columns]
         for cot in cot_chung:
             if truoc[cot].dtype != sau[cot].dtype:
@@ -166,7 +166,7 @@ class BoLamSachCoSo(ABC):
                 if chuoi_nguong_thap is not None:
                     so_o_nguong = int(
                         (
-                            truoc[cot].astype('string').str.strip()
+                            truoc[cot].astype("string").str.strip()
                             == str(chuoi_nguong_thap)
                         ).sum()
                     )
@@ -175,13 +175,13 @@ class BoLamSachCoSo(ABC):
                         continue
                 kieu_sai += int(truoc[cot].notna().sum())
 
-        anh_xa = chuan_hoa.get('anh_xa_ten_quoc_gia') or {}
-        ky_tu_nhieu = chuan_hoa.get('ky_tu_nhieu_can_xoa') or []
+        anh_xa = chuan_hoa.get("anh_xa_ten_quoc_gia") or {}
+        ky_tu_nhieu = chuan_hoa.get("ky_tu_nhieu_can_xoa") or []
         cot_quoc_gia = list(
             dict.fromkeys(
                 [
-                    cot_va_khoa.get('khoa_trai_covid', 'country'),
-                    cot_va_khoa.get('khoa_phai_food', 'Country'),
+                    cot_va_khoa.get("khoa_trai_covid", "country"),
+                    cot_va_khoa.get("khoa_phai_food", "Country"),
                 ]
             )
         )
@@ -205,10 +205,10 @@ class BoLamSachCoSo(ABC):
             )
 
         ket_qua: dict[str, int] = {
-            'gia_tri_thieu': gia_tri_thieu,
-            'ban_ghi_trung': ban_ghi_trung,
-            'kieu_sai': kieu_sai,
-            'danh_muc_chuan_hoa': danh_muc_chuan_hoa,
+            "gia_tri_thieu": gia_tri_thieu,
+            "ban_ghi_trung": ban_ghi_trung,
+            "kieu_sai": kieu_sai,
+            "danh_muc_chuan_hoa": danh_muc_chuan_hoa,
         }
         self._thong_ke_gan_nhat = ket_qua
         return dict(ket_qua)
@@ -236,26 +236,26 @@ class BoLamSachCoSo(ABC):
             LoiDuAn: Khi vi phạm ràng buộc quan hệ ghép (ví dụ khóa phải bị trùng).
         """
         if df_covid is None or df_covid.empty or bool(df_covid.isna().all().all()):
-            raise DuLieuRongError('Bang du lieu COVID (df_covid) rong hoac toan NaN.')
+            raise DuLieuRongError("Bang du lieu COVID (df_covid) rong hoac toan NaN.")
         if df_food is None or df_food.empty or bool(df_food.isna().all().all()):
-            raise DuLieuRongError('Bang du lieu Food (df_food) rong hoac toan NaN.')
+            raise DuLieuRongError("Bang du lieu Food (df_food) rong hoac toan NaN.")
 
         du_lieu_goc = (
             cau_hinh.du_lieu_goc
             if cau_hinh is not None and cau_hinh.du_lieu_goc
             else {}
         )
-        cot_va_khoa = du_lieu_goc.get('cot_va_khoa_ghep') or {}
-        lam_sach_food = du_lieu_goc.get('lam_sach_food') or {}
+        cot_va_khoa = du_lieu_goc.get("cot_va_khoa_ghep") or {}
+        lam_sach_food = du_lieu_goc.get("lam_sach_food") or {}
 
-        khoa_trai = cot_va_khoa.get('khoa_trai_covid', 'country')
-        khoa_phai = cot_va_khoa.get('khoa_phai_food', 'Country')
-        kieu_ghep = cot_va_khoa.get('kieu_ghep', 'left')
-        quan_he = cot_va_khoa.get('kiem_tra_quan_he', 'many_to_one')
-        cot_nhom = (cot_va_khoa.get('cot_tao_moi') or {}).get(
-            'nhom_thieu_dinh_duong', 'nhom_thieu_dinh_duong'
+        khoa_trai = cot_va_khoa.get("khoa_trai_covid", "country")
+        khoa_phai = cot_va_khoa.get("khoa_phai_food", "Country")
+        kieu_ghep = cot_va_khoa.get("kieu_ghep", "left")
+        quan_he = cot_va_khoa.get("kiem_tra_quan_he", "many_to_one")
+        cot_nhom = (cot_va_khoa.get("cot_tao_moi") or {}).get(
+            "nhom_thieu_dinh_duong", "nhom_thieu_dinh_duong"
         )
-        nhan_kr = (lam_sach_food.get('nhan_nhom') or {}).get('khong_ro', 'Khong ro')
+        nhan_kr = (lam_sach_food.get("nhan_nhom") or {}).get("khong_ro", "Khong ro")
 
         if khoa_trai not in df_covid.columns:
             raise ThieuCotError(
@@ -291,17 +291,17 @@ class BoLamSachCoSo(ABC):
         if khoa_phai != khoa_trai and khoa_phai in bang_ghep.columns:
             bang_ghep = bang_ghep.drop(columns=[khoa_phai])
 
-        if cot_nhom and cot_nhom in bang_ghep.columns:
-            if isinstance(bang_ghep[cot_nhom].dtype, pd.CategoricalDtype):
-                if nhan_kr not in bang_ghep[cot_nhom].cat.categories:
-                    bang_ghep[cot_nhom] = bang_ghep[cot_nhom].cat.add_categories(
-                        [nhan_kr]
-                    )
-            bang_ghep[cot_nhom] = bang_ghep[cot_nhom].fillna(nhan_kr)
+        if cot_nhom and cot_nhom in bang_ghep.columns and (
+                isinstance(bang_ghep[cot_nhom].dtype, pd.CategoricalDtype)
+                and nhan_kr not in bang_ghep[cot_nhom].cat.categories
+            ):
+                bang_ghep[cot_nhom] = bang_ghep[cot_nhom].cat.add_categories(
+                    [nhan_kr]
+                )
 
         logger.info(
-            'Hop nhat nguon thanh cong: df_covid=%d dong, df_food=%d dong -> '
-            'bang_ghep=%d dong (khong khop: %d dong).',
+            "Hop nhat nguon thanh cong: df_covid=%d dong, df_food=%d dong -> "
+            "bang_ghep=%d dong (khong khop: %d dong).",
             len(df_covid),
             len(df_food),
             len(bang_ghep),
