@@ -1,0 +1,449 @@
+"""Lớp trực quan hóa dữ liệu COVID-19 và an ninh lương thực toàn cầu."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from .cau_hinh import CauHinhDuAn
+from .lop_co_so import DuLieuRongError, ThieuCotError
+from .phan_tich import BoPhanTichCovid
+
+logger = logging.getLogger(__name__)
+
+
+class BoVeBieuDo:
+    """Lớp dựng và xuất các biểu đồ phân tích ra tệp hình PNG độ phân giải cao."""
+
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
+        """Khởi tạo bộ vẽ biểu đồ với cấu hình màu sắc, kích thước và DPI dùng chung.
+
+        Tham số:
+            cau_hinh: Đối tượng CauHinhDuAn đã kiểm tra hợp lệ.
+        """
+        self._cau_hinh = cau_hinh
+        bd_cfg = self._cau_hinh.du_lieu_goc["bieu_do"]
+        self._dpi: int = int(bd_cfg["dpi"])
+        self._dinh_dang: str = str(bd_cfg["dinh_dang"]).lstrip(".")
+        self._kich_thuoc: tuple[float, float] = (
+            float(bd_cfg["kich_thuoc_mac_dinh"][0]),
+            float(bd_cfg["kich_thuoc_mac_dinh"][1]),
+        )
+        self._co_chu: int = int(bd_cfg["phong_chu_co"])
+        self._bang_mau: dict[str, str] = dict(bd_cfg["bang_mau_nhom"])
+
+        ghep = self._cau_hinh.du_lieu_goc["cot_va_khoa_ghep"]
+        self._khoa_quoc_gia: str = ghep["khoa_trai_covid"]
+        self._cot_nv: dict[str, str] = ghep["cot_nghiep_vu"]
+        self._cot_moi: dict[str, str] = ghep["cot_tao_moi"]
+
+        food_cfg = self._cau_hinh.du_lieu_goc["lam_sach_food"]
+        self._nhan_nhom: dict[str, str] = dict(food_cfg["nhan_nhom"])
+        self._loai_khong_ro: bool = bool(
+            food_cfg["loai_thieu_dinh_duong_null_khi_phan_nhom"]
+        )
+        self._nguong_thap: float = float(food_cfg["nguong_dinh_duong_thap"])
+        self._nguong_cao: float = float(food_cfg["nguong_dinh_duong_cao"])
+
+        pt_cfg = self._cau_hinh.du_lieu_goc["phan_tich"]
+        self._moc_bao_phu: float = float(pt_cfg["moc_bao_phu_muc_tieu_pct"])
+        self._he_so_tu_vong: float = float(pt_cfg["he_so_tu_vong_dan_so"])
+
+    def __repr__(self) -> str:
+        """Trả về chuỗi biểu diễn trạng thái bộ vẽ biểu đồ để ghi nhật ký."""
+        return (
+            f"{self.__class__.__name__}("
+            f"dpi={self._dpi}, dinh_dang={self._dinh_dang!r}, "
+            f"kich_thuoc={self._kich_thuoc})"
+        )
+
+    @staticmethod
+    def _kiem_tra_dau_vao(df: pd.DataFrame, thu_muc_ra: Path) -> Path:
+        """Kiểm tra bảng không rỗng và tạo sẵn thư mục đầu ra."""
+        if df is None or df.empty or bool(df.isna().all().all()):
+            raise DuLieuRongError("Bang du lieu ve bieu do rong hoac toan NaN.")
+        duong_dan = Path(thu_muc_ra)
+        duong_dan.mkdir(parents=True, exist_ok=True)
+        return duong_dan
+
+    def _danh_sach_nhom_hien_thi(self) -> list[str]:
+        """Trả về thứ tự các nhóm thiếu dinh dưỡng cần vẽ theo cấu hình."""
+        nhom = [
+            self._nhan_nhom["thap"],
+            self._nhan_nhom["trung_binh"],
+            self._nhan_nhom["cao"],
+        ]
+        if not self._loai_khong_ro:
+            nhom.append(self._nhan_nhom["khong_ro"])
+        return nhom
+
+    def _ap_dung_phong_chu(self) -> None:
+        """Áp dụng cỡ chữ đọc từ cấu hình cho matplotlib."""
+        plt.rcParams.update({"font.size": self._co_chu})
+
+    def ve_so_sanh_bao_phu_vac_xin(
+        self,
+        df: pd.DataFrame,
+        thu_muc_ra: Path,
+    ) -> Path:
+        """Vẽ biểu đồ cột so sánh tỷ lệ bao phủ tiêm đủ liều và tỷ lệ đạt mốc 50%.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        self._ap_dung_phong_chu()
+
+        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
+        bang = bo_pt.tong_hop([cot_nhom])
+
+        nhom_ve = self._danh_sach_nhom_hien_thi()
+        bang = bang[bang[cot_nhom].isin(nhom_ve)].reset_index(drop=True)
+
+        duong_dan = thu_muc / f"h1_so_sanh_bao_phu_vac_xin.{self._dinh_dang}"
+        fig, (ax1, ax2) = plt.subplots(
+            1, 2, figsize=(self._kich_thuoc[0] * 1.2, self._kich_thuoc[1])
+        )
+        try:
+            nhan_truc = bang[cot_nhom].tolist()
+            mau_sac = [self._bang_mau.get(n, "#666666") for n in nhan_truc]
+            vi_tri = np.arange(len(nhan_truc))
+
+            gia_tri_1 = bang["ty_le_tiem_du_lieu_trung_binh"].fillna(0.0).to_numpy()
+            cot_1 = ax1.bar(vi_tri, gia_tri_1, color=mau_sac, edgecolor="#333333")
+            ax1.axhline(
+                self._moc_bao_phu,
+                color="#333333",
+                linestyle="--",
+                linewidth=1.2,
+                label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+            )
+            ax1.set_title("Ty le tiem du lieu trung binh theo nhom")
+            ax1.set_xlabel("Nhom ty le thieu dinh duong")
+            ax1.set_ylabel("Ty le bao phu tiem du lieu (%)")
+            ax1.set_xticks(vi_tri)
+            ax1.set_xticklabels(nhan_truc, rotation=15, ha="right")
+            ax1.set_ylim(0, 105)
+            ax1.grid(axis="y", linestyle=":", alpha=0.6)
+            ax1.legend(loc="upper right")
+            for bar, val in zip(cot_1, gia_tri_1):
+                ax1.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    val + 1.5,
+                    f"{val:.1f}%",
+                    ha="center",
+                    va="bottom",
+                )
+
+            gia_tri_2 = bang["ty_le_dat_moc_50pct"].fillna(0.0).to_numpy()
+            cot_2 = ax2.bar(vi_tri, gia_tri_2, color=mau_sac, edgecolor="#333333")
+            ax2.set_title(
+                f"Ty le quoc gia dat moc {self._moc_bao_phu:.0f}% tiem du lieu"
+            )
+            ax2.set_xlabel("Nhom ty le thieu dinh duong")
+            ax2.set_ylabel("Ty le quoc gia dat moc (%)")
+            ax2.set_xticks(vi_tri)
+            ax2.set_xticklabels(nhan_truc, rotation=15, ha="right")
+            ax2.set_ylim(0, 110)
+            ax2.grid(axis="y", linestyle=":", alpha=0.6)
+            for bar, val, n_qg in zip(cot_2, gia_tri_2, bang["so_quoc_gia"]):
+                ax2.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    val + 1.5,
+                    f"{val:.1f}%\n(n={int(n_qg)})",
+                    ha="center",
+                    va="bottom",
+                )
+
+            fig.suptitle(
+                "So sanh bao phu vac xin COVID-19 theo muc do thieu dinh duong",
+                fontweight="bold",
+            )
+            fig.tight_layout()
+            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
+
+    def ve_dien_bien_theo_thang(
+        self,
+        df: pd.DataFrame,
+        thu_muc_ra: Path,
+    ) -> Path:
+        """Vẽ biểu đồ đường diễn biến tỷ lệ tiêm đủ liều theo từng tháng của các nhóm.
+
+        Tham số:
+            df: Bảng dữ liệu sạch có cột tháng và nhóm thiếu dinh dưỡng.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        self._ap_dung_phong_chu()
+
+        cot_thang = self._cot_moi["thang"]
+        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
+        cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
+
+        cot_can = [self._khoa_quoc_gia, cot_thang, cot_nhom, cot_tiem_du]
+        cot_thieu = [c for c in cot_can if c not in df.columns]
+        if cot_thieu:
+            raise ThieuCotError(
+                f"Khong the ve dien bien theo thang vi thieu cot: {cot_thieu}."
+            )
+
+        tam = df.copy()
+        nhan_kr = self._nhan_nhom["khong_ro"]
+        if isinstance(tam[cot_nhom].dtype, pd.CategoricalDtype):
+            if nhan_kr not in tam[cot_nhom].cat.categories:
+                tam[cot_nhom] = tam[cot_nhom].cat.add_categories([nhan_kr])
+        tam[cot_nhom] = tam[cot_nhom].fillna(nhan_kr)
+
+        theo_qg_thang = tam.groupby(
+            [cot_thang, cot_nhom, self._khoa_quoc_gia],
+            as_index=False,
+            observed=False,
+        )[cot_tiem_du].max()
+        theo_thang = (
+            theo_qg_thang.groupby(
+                [cot_thang, cot_nhom],
+                as_index=False,
+                observed=False,
+            )[cot_tiem_du]
+            .mean()
+            .sort_values(cot_thang)
+        )
+
+        nhom_ve = self._danh_sach_nhom_hien_thi()
+        duong_dan = thu_muc / f"h2_dien_bien_theo_thang.{self._dinh_dang}"
+
+        fig, ax = plt.subplots(figsize=self._kich_thuoc)
+        try:
+            for nhom in nhom_ve:
+                du_lieu_nhom = theo_thang[theo_thang[cot_nhom] == nhom]
+                if du_lieu_nhom.empty:
+                    continue
+                ax.plot(
+                    du_lieu_nhom[cot_thang].astype(str),
+                    du_lieu_nhom[cot_tiem_du],
+                    marker="o",
+                    linewidth=2.2,
+                    label=nhom,
+                    color=self._bang_mau.get(nhom, "#666666"),
+                )
+
+            ax.axhline(
+                self._moc_bao_phu,
+                color="#333333",
+                linestyle="--",
+                linewidth=1.2,
+                label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+            )
+            ax.set_title(
+                "Dien bien ty le bao phu tiem du lieu theo thang (12/2020 - 03/2022)",
+                fontweight="bold",
+            )
+            ax.set_xlabel("Thang (YYYY-MM)")
+            ax.set_ylabel("Ty le bao phu tiem du lieu trung binh (%)")
+            ax.set_ylim(0, 100)
+            ax.tick_params(axis="x", rotation=45)
+            ax.grid(True, linestyle=":", alpha=0.6)
+            ax.legend(title="Nhom thieu dinh duong", loc="upper left")
+            fig.tight_layout()
+            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
+
+    def ve_tuong_quan_dinh_duong_tu_vong(
+        self,
+        df: pd.DataFrame,
+        thu_muc_ra: Path,
+    ) -> Path:
+        """Vẽ biểu đồ phân tán giữa tỷ lệ thiếu dinh dưỡng và tỷ lệ tử vong COVID-19.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        self._ap_dung_phong_chu()
+
+        cot_thieu_dd = self._cot_nv["thieu_dinh_duong"]
+        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
+        cot_tv_100k = self._cot_moi["ty_le_tu_vong_tren_100k"]
+
+        if cot_thieu_dd not in df.columns:
+            raise ThieuCotError(
+                f"Khong the ve bieu do tuong quan vi thieu cot '{cot_thieu_dd}'."
+            )
+
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
+        bang_qg = bo_pt.tong_hop([self._khoa_quoc_gia])
+        bang_ve = bang_qg.dropna(subset=[cot_thieu_dd, cot_tv_100k])
+
+        nhom_ve = self._danh_sach_nhom_hien_thi()
+        duong_dan = thu_muc / f"h3_tuong_quan_dinh_duong_tu_vong.{self._dinh_dang}"
+
+        fig, ax = plt.subplots(figsize=self._kich_thuoc)
+        try:
+            for nhom in nhom_ve:
+                du_lieu_nhom = bang_ve[bang_ve[cot_nhom] == nhom]
+                if du_lieu_nhom.empty:
+                    continue
+                ax.scatter(
+                    du_lieu_nhom[cot_thieu_dd],
+                    du_lieu_nhom[cot_tv_100k],
+                    label=f"{nhom} (n={len(du_lieu_nhom)})",
+                    color=self._bang_mau.get(nhom, "#666666"),
+                    alpha=0.78,
+                    s=55,
+                    edgecolors="#222222",
+                    linewidths=0.5,
+                )
+
+            ax.axvline(
+                self._nguong_thap,
+                color="#2E86AB",
+                linestyle="--",
+                linewidth=1.1,
+                label=f"Nguong thap ({self._nguong_thap:.0f}%)",
+            )
+            ax.axvline(
+                self._nguong_cao,
+                color="#D1495B",
+                linestyle="--",
+                linewidth=1.1,
+                label=f"Nguong cao ({self._nguong_cao:.0f}%)",
+            )
+            ax.set_title(
+                "Tuong quan giua ty le thieu dinh duong va ty le tu vong COVID-19",
+                fontweight="bold",
+            )
+            ax.set_xlabel("Ty le thieu dinh duong (%)")
+            ax.set_ylabel(
+                f"Ty le tu vong COVID-19 (ca / {int(self._he_so_tu_vong):,} dan)"
+            )
+            ax.grid(True, linestyle=":", alpha=0.6)
+            ax.legend(loc="upper right")
+            fig.tight_layout()
+            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
+
+    def ve_nhom_ton_thuong_kep(
+        self,
+        df: pd.DataFrame,
+        thu_muc_ra: Path,
+    ) -> Path:
+        """Vẽ biểu đồ thanh ngang các quốc gia thuộc nhóm tổn thương kép.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        self._ap_dung_phong_chu()
+
+        cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
+        bang_kep = bo_pt.xac_dinh_nhom_ton_thuong_kep().head(15)
+
+        duong_dan = thu_muc / f"h4_nhom_ton_thuong_kep.{self._dinh_dang}"
+        fig, ax = plt.subplots(figsize=self._kich_thuoc)
+        try:
+            mau_cao = self._bang_mau.get(self._nhan_nhom["cao"], "#D1495B")
+            if bang_kep.empty:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "Khong co quoc gia nao thuoc nhom ton thuong kep",
+                    ha="center",
+                    va="center",
+                    transform=ax.transAxes,
+                )
+            else:
+                du_lieu_ve = bang_kep.iloc[::-1]
+                gia_tri = du_lieu_ve[cot_tiem_du].fillna(0.0).to_numpy()
+                quoc_gia = du_lieu_ve[self._khoa_quoc_gia].astype(str).tolist()
+                cac_thanh = ax.barh(
+                    quoc_gia, gia_tri, color=mau_cao, edgecolor="#333333"
+                )
+                ax.axvline(
+                    self._moc_bao_phu,
+                    color="#333333",
+                    linestyle="--",
+                    linewidth=1.2,
+                    label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+                )
+                for thanh, val in zip(cac_thanh, gia_tri):
+                    ax.text(
+                        val + 0.8,
+                        thanh.get_y() + thanh.get_height() / 2,
+                        f"{val:.1f}%",
+                        va="center",
+                    )
+                ax.set_xlim(0, max(self._moc_bao_phu + 10, float(np.max(gia_tri)) + 10))
+                ax.legend(loc="lower right")
+
+            ax.set_title(
+                "Top quoc gia ton thuong kep (thieu dinh duong cao, chua dat moc tiem)",
+                fontweight="bold",
+            )
+            ax.set_xlabel("Ty le bao phu tiem du lieu (%)")
+            ax.set_ylabel("Quoc gia")
+            ax.grid(axis="x", linestyle=":", alpha=0.6)
+            fig.tight_layout()
+            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
+
+    def ve_tat_ca(self, df: pd.DataFrame, thu_muc_ra: Path) -> list[Path]:
+        """Vẽ toàn bộ 4 biểu đồ phân tích cốt lõi và trả về danh sách đường dẫn PNG.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu các tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Danh sách đối tượng Path trỏ tới các tệp PNG đã xuất.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        danh_sach = [
+            self.ve_so_sanh_bao_phu_vac_xin(df, thu_muc),
+            self.ve_dien_bien_theo_thang(df, thu_muc),
+            self.ve_tuong_quan_dinh_duong_tu_vong(df, thu_muc),
+            self.ve_nhom_ton_thuong_kep(df, thu_muc),
+        ]
+        logger.info("%r: da ve tong cong %d bieu do.", self, len(danh_sach))
+        return danh_sach
