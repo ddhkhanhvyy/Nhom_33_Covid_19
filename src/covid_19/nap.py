@@ -22,27 +22,55 @@ class NapCsv:
         cot_bat_buoc: Danh sách tên cột bắt buộc sau chuẩn hóa.
         ma_hoa: Bảng mã ký tự khi đọc tệp CSV (mặc định 'utf-8-sig').
     """
-    def __init__(self, 
-                 duong_dan: Path | str, 
-                 cot_bat_buoc: list[str] | None = None, 
-                 ma_hoa: str = 'utf-8-sig') -> None:
+
+    def __init__(
+        self,
+        duong_dan: Path | str,
+        cot_bat_buoc: list[str] | None = None,
+        ma_hoa: str = "utf-8-sig",
+    ) -> None:
         """Khởi tạo bộ nạp cho một tệp CSV.
 
         Tham số:
             duong_dan: Đường dẫn tới tệp CSV nguồn.
-            cot_bat_buoc: Danh sách tên cột bắt buộc phải có sau chuẩn hóa, 
-            None nghĩa là không yêu cầu cột nào.
+            cot_bat_buoc: Danh sách tên cột bắt buộc phải có sau chuẩn hóa,
+                None nghĩa là không yêu cầu cột nào.
             ma_hoa: Bảng mã ký tự khi đọc tệp CSV (mặc định 'utf-8-sig').
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi đường dẫn, bảng mã hoặc danh sách cột bắt buộc
+                không đúng kiểu hoặc rỗng.
         """
         if not isinstance(duong_dan, (str, Path)) or not str(duong_dan).strip():
             raise LoiNapDuLieuError(
                 "Duong dan tep nguon phai la chuoi hoac Path hop le."
             )
-        self._duong_dan = Path(duong_dan)
-        self._cot_bat_buoc = cot_bat_buoc or []
-        self.ma_hoa = ma_hoa
+        if not isinstance(ma_hoa, str) or not ma_hoa.strip():
+            raise LoiNapDuLieuError(
+                "Bang ma ky tu (ma_hoa) phai la chuoi khong rong."
+            )
+        if cot_bat_buoc is None:
+            cot_da_kiem: list[str] = []
+        else:
+            if isinstance(cot_bat_buoc, (str, bytes)) or not isinstance(
+                cot_bat_buoc, (list, tuple)
+            ):
+                raise LoiNapDuLieuError(
+                    "Danh sach cot bat buoc (cot_bat_buoc) phai la list hoac tuple."
+                )
+            cot_da_kiem = []
+            for ten_cot in cot_bat_buoc:
+                if not isinstance(ten_cot, str) or not ten_cot.strip():
+                    raise LoiNapDuLieuError(
+                        "Moi ten cot trong cot_bat_buoc phai la chuoi khong rong."
+                    )
+                cot_da_kiem.append(ten_cot)
 
-    def __repr__(self) ->str:
+        self._duong_dan = Path(duong_dan)
+        self._cot_bat_buoc = cot_da_kiem
+        self.ma_hoa = ma_hoa.strip()
+
+    def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn bộ nạp để ghi nhật ký.
 
         Trả về:
@@ -63,16 +91,15 @@ class NapCsv:
         """
         return self._duong_dan.stem
 
-    @property 
+    @property
     def duong_dan(self) -> Path:
         """Đường dẫn tới tệp nguồn (chỉ đọc).
 
         Trả về:
             Đối tượng Path.
         """
-
         return self._duong_dan
-    
+
     @staticmethod
     def chuan_hoa_ten_cot(cot: list[str]) -> list[str]:
         """Chuẩn hóa tên cột: loại bỏ khoảng trắng đầu/cuối.
@@ -91,28 +118,36 @@ class NapCsv:
         Ngoại lệ:
             LoiNapDuLieuError: Nếu tệp không tồn tại hoặc đường dẫn là thư mục.
         """
-        if not self._duong_dan.is_file():
+        try:
+            la_tep = self._duong_dan.is_file()
+        except (OSError, ValueError) as loi:
+            raise LoiNapDuLieuError(
+                f"Duong dan tep nguon khong hop le '{self._duong_dan}': {loi}"
+            ) from loi
+        if not la_tep:
             raise LoiNapDuLieuError(f"Khong tim thay tep nguon: '{self._duong_dan}'.")
 
     def kiem_tra_cot_bat_buoc(self, df: pd.DataFrame) -> None:
         """Kiểm tra bảng có đủ các cột bắt buộc.
-        
+
         Tham số:
             df: Bảng dữ liệu vừa đọc.
-        
+
         Ngoại lệ:
             ThieuCotError: Khi thiếu ít nhất 1 cột bắt buộc.
         """
         cot_thieu = [cot for cot in self._cot_bat_buoc if cot not in df.columns]
         if cot_thieu:
-            raise ThieuCotError(f"Tep '{self._duong_dan}' thieu cot bat buoc: {cot_thieu}.")
+            raise ThieuCotError(
+                f"Tep '{self._duong_dan}' thieu cot bat buoc: {cot_thieu}."
+            )
 
     def nap(self) -> pd.DataFrame:
         """Đọc tệp CSV, chuẩn hóa tên cột và kiểm tra cột bắt buộc.
-            
+
         Trả về:
             Bảng dữ liệu thô; giá trị trong các ô được giữ nguyên.
-            
+
         Ngoại lệ:
             LoiNapDuLieuError: Khi không tìm thấy hoặc không đọc được tệp.
             ThieuCotError: Khi thiếu cột bắt buộc.
@@ -123,17 +158,22 @@ class NapCsv:
         except (
             OSError,
             LookupError,
-            UnicodeDecodeError,
+            UnicodeError,
+            TypeError,
+            ValueError,
             pd.errors.EmptyDataError,
             pd.errors.ParserError,
         ) as loi:
-            raise LoiNapDuLieuError(f"Khong doc duoc tep '{self._duong_dan}': {loi}") from loi
+            raise LoiNapDuLieuError(
+                f"Khong doc duoc tep '{self._duong_dan}': {loi}"
+            ) from loi
 
         df.columns = self.chuan_hoa_ten_cot(list(df.columns))
         self.kiem_tra_cot_bat_buoc(df)
         logger.info("%r: nap %d dong, %d cot", self, len(df), len(df.columns))
         return df
-    
+
+
 def _chon_cot_bat_buoc(
     cot_hien_co: list[str],
     cau_hinh: CauHinhDuAn,
