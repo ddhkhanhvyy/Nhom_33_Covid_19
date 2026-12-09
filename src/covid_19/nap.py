@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .cau_hinh import CauHinhDuAn, tai_cau_hinh_mac_dinh
 from .lop_co_so import LoiNapDuLieuError, ThieuCotError
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,10 @@ class NapCsv:
             None nghĩa là không yêu cầu cột nào.
             ma_hoa: Bảng mã ký tự khi đọc tệp CSV (mặc định 'utf-8-sig').
         """
+        if not isinstance(duong_dan, (str, Path)) or not str(duong_dan).strip():
+            raise LoiNapDuLieuError(
+                "Duong dan tep nguon phai la chuoi hoac Path hop le."
+            )
         self._duong_dan = Path(duong_dan)
         self._cot_bat_buoc = cot_bat_buoc or []
         self.ma_hoa = ma_hoa
@@ -129,16 +134,47 @@ class NapCsv:
         logger.info("%r: nap %d dong, %d cot", self, len(df), len(df.columns))
         return df
     
+def _chon_cot_bat_buoc(
+    cot_hien_co: list[str],
+    cau_hinh: CauHinhDuAn,
+) -> list[str]:
+    """Chọn danh sách cột bắt buộc (COVID hoặc Food) theo mức độ trùng khớp tên cột."""
+    nhom_cot = cau_hinh.du_lieu_goc["cot_va_khoa_ghep"]
+    cot_covid = nhom_cot["cot_bat_buoc_covid"]
+    cot_food = nhom_cot["cot_bat_buoc_food"]
+
+    tap_hien_co = set(cot_hien_co)
+    so_giao_covid = len(tap_hien_co & set(cot_covid))
+    so_giao_food = len(tap_hien_co & set(cot_food))
+
+    if so_giao_food > so_giao_covid:
+        return list(cot_food)
+    return list(cot_covid)
+
+
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
-    """Nạp một tệp CSV thành bảng dữ liệu, không ghi tệp nào.
+    """Nạp một tệp CSV thành bảng dữ liệu, kiểm tra cột bắt buộc và không ghi tệp nào.
 
     Tham số:
         duong_dan: Đường dẫn tới tệp CSV nguồn.
-        
+
     Trả về:
-        Bảng dữ liệu thô với tên cột đã bỏ khoảng trắng thừa.
-        
+        Bảng dữ liệu thô với tên cột đã chuẩn hóa khoảng trắng.
+
     Ngoại lệ:
         LoiNapDuLieuError: Khi không tìm thấy hoặc không đọc được tệp.
+        ThieuCotError: Khi tệp thiếu cột bắt buộc theo cấu hình.
+        LoiCauHinhError: Khi không nạp được cau_hinh.yaml.
     """
-    return NapCsv(duong_dan).nap()
+    cau_hinh = tai_cau_hinh_mac_dinh()
+    ma_hoa = cau_hinh.du_lieu_goc["doc_du_lieu"]["ma_hoa"]
+    bo_nap = NapCsv(duong_dan=duong_dan, ma_hoa=ma_hoa)
+    df = bo_nap.nap()
+    cot_bat_buoc = _chon_cot_bat_buoc(list(df.columns), cau_hinh)
+    NapCsv(
+        duong_dan=duong_dan,
+        cot_bat_buoc=cot_bat_buoc,
+        ma_hoa=ma_hoa,
+    ).kiem_tra_cot_bat_buoc(df)
+    return df
+

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .cau_hinh import CauHinhDuAn
+from .cau_hinh import CauHinhDuAn, tai_cau_hinh_mac_dinh
 from .lop_co_so import DuLieuRongError, ThieuCotError
 
 logger = logging.getLogger(__name__)
@@ -54,12 +54,14 @@ class BoPhanTichCovid:
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         if cot_nhom in self._df.columns:
             nhan_kr = self._nhan_nhom["khong_ro"]
-            if isinstance(self._df[cot_nhom].dtype, pd.CategoricalDtype):
-                if nhan_kr not in self._df[cot_nhom].cat.categories:
-                    self._df[cot_nhom] = self._df[cot_nhom].cat.add_categories(
-                        [nhan_kr]
-                    )
+            if (
+                isinstance(self._df[cot_nhom].dtype, pd.CategoricalDtype)
+                and nhan_kr not in self._df[cot_nhom].cat.categories
+            ):
+                self._df[cot_nhom] = self._df[cot_nhom].cat.add_categories([nhan_kr])
             self._df[cot_nhom] = self._df[cot_nhom].fillna(nhan_kr)
+
+        self._bang_cap_quoc_gia: pd.DataFrame | None = None
 
     def __len__(self) -> int:
         """Trả về tổng số bản ghi trong bảng dữ liệu sạch."""
@@ -78,11 +80,18 @@ class BoPhanTichCovid:
         return int(self._df[self._khoa_quoc_gia].nunique(dropna=True))
 
     def _kiem_tra_cot(self, danh_sach_cot: list[str]) -> None:
-        """Kiểm tra bảng dữ liệu có đủ các cột cần thiết trước khi tính toán."""
+        """Kiểm tra bảng dữ liệu có đủ các cột cần thiết và không toàn NaN."""
         cot_thieu = [cot for cot in danh_sach_cot if cot not in self._df.columns]
         if cot_thieu:
             raise ThieuCotError(
                 f"Bang du lieu phan tich thieu cac cot bat buoc: {cot_thieu}."
+            )
+        cot_toan_nan = [
+            cot for cot in danh_sach_cot if bool(self._df[cot].isna().all())
+        ]
+        if cot_toan_nan:
+            raise DuLieuRongError(
+                f"Bang du lieu phan tich co cot bat buoc toan NaN: {cot_toan_nan}."
             )
 
     def _tao_bang_cap_quoc_gia(self) -> pd.DataFrame:
@@ -92,6 +101,9 @@ class BoPhanTichCovid:
             Bảng mỗi dòng là một quốc gia kèm tỷ lệ tiêm đủ liều cao nhất trong kỳ,
             cờ đạt mốc mục tiêu và tỷ lệ tử vong trên hệ số dân số cấu hình.
         """
+        if self._bang_cap_quoc_gia is not None:
+            return self._bang_cap_quoc_gia.copy()
+
         cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
         cot_tu_vong = self._cot_nv["tu_vong_moi"]
         cot_dan_so = self._cot_nv["dan_so"]
@@ -132,7 +144,8 @@ class BoPhanTichCovid:
             tong_tv / dan_so * self._he_so_tu_vong,
             np.nan,
         )
-        return bang_qg
+        self._bang_cap_quoc_gia = bang_qg
+        return bang_qg.copy()
 
     def tong_hop(self, theo: list[str]) -> pd.DataFrame:
         """Tổng hợp các chỉ số COVID-19 theo danh sách cột phân nhóm.
@@ -219,11 +232,11 @@ class BoPhanTichCovid:
                 so_ban_ghi=(self._khoa_quoc_gia, "size"),
                 so_quoc_gia=(self._khoa_quoc_gia, "nunique"),
                 ty_le_tiem_du_lieu_trung_binh=(cot_tiem_du, "mean"),
-                ty_le_dat_moc_50pct=(
+                ty_le_ban_ghi_dat_moc_50pct=(
                     cot_dat_moc,
                     lambda s: float(s.mean() * 100.0),
                 ),
-                ty_le_tu_vong_tren_100k_trung_binh=(cot_tv_100k, "mean"),
+                ty_le_tu_vong_ngay_tren_100k_trung_binh=(cot_tv_100k, "mean"),
                 tong_ca_tu_vong=(cot_tu_vong, "sum"),
             )
             .reset_index(drop=True)
@@ -245,7 +258,11 @@ class BoPhanTichCovid:
         nhan_cao = self._nhan_nhom["cao"]
 
         bang_qg = self._tao_bang_cap_quoc_gia()
-        dieu_kien = (bang_qg[cot_nhom] == nhan_cao) & (~bang_qg[cot_dat_moc])
+        dieu_kien = (
+            (bang_qg[cot_nhom] == nhan_cao)
+            & bang_qg[cot_tiem_du].notna()
+            & (~bang_qg[cot_dat_moc])
+        )
         ton_thuong_kep = (
             bang_qg.loc[dieu_kien]
             .sort_values(
@@ -262,12 +279,14 @@ class BoPhanTichCovid:
 
     @staticmethod
     def _tinh_ti_so(tu_so: float | None, mau_so: float | None) -> float | None:
-        """Tính tỷ số an toàn giữa hai giá trị, trả về None nếu mẫu bằng 0/NaN."""
-        if tu_so is None or mau_so is None:
+        """Tính tỷ số an toàn giữa hai giá trị, trả về None nếu mẫu bằng 0/NaN/inf."""
+        if tu_so is None or mau_so is None or pd.isna(tu_so) or pd.isna(mau_so):
             return None
-        if np.isnan(tu_so) or np.isnan(mau_so) or mau_so == 0:
+        tu_f = float(tu_so)
+        mau_f = float(mau_so)
+        if not np.isfinite(tu_f) or not np.isfinite(mau_f) or mau_f == 0:
             return None
-        return round(float(tu_so / mau_so), 2)
+        return round(tu_f / mau_f, 2)
 
     @staticmethod
     def _lam_tron(gia_tri: Any) -> float | None:
@@ -301,42 +320,43 @@ class BoPhanTichCovid:
         so_qg_thap = int(dong_thap["so_quoc_gia"]) if dong_thap is not None else 0
         so_qg_cao = int(dong_cao["so_quoc_gia"]) if dong_cao is not None else 0
 
-        bao_phu_thap = (
-            self._lam_tron(dong_thap["ty_le_tiem_du_lieu_trung_binh"])
+        bao_phu_thap_goc = (
+            dong_thap["ty_le_tiem_du_lieu_trung_binh"]
             if dong_thap is not None
             else None
         )
-        bao_phu_cao = (
-            self._lam_tron(dong_cao["ty_le_tiem_du_lieu_trung_binh"])
+        bao_phu_cao_goc = (
+            dong_cao["ty_le_tiem_du_lieu_trung_binh"]
+            if dong_cao is not None
+            else None
+        )
+        dat_moc_thap_goc = (
+            dong_thap["ty_le_dat_moc_50pct"] if dong_thap is not None else None
+        )
+        dat_moc_cao_goc = (
+            dong_cao["ty_le_dat_moc_50pct"] if dong_cao is not None else None
+        )
+        tu_vong_thap_goc = (
+            dong_thap["ty_le_tu_vong_tren_100k_trung_binh"]
+            if dong_thap is not None
+            else None
+        )
+        tu_vong_cao_goc = (
+            dong_cao["ty_le_tu_vong_tren_100k_trung_binh"]
             if dong_cao is not None
             else None
         )
 
-        dat_moc_thap = (
-            self._lam_tron(dong_thap["ty_le_dat_moc_50pct"])
-            if dong_thap is not None
-            else None
-        )
-        dat_moc_cao = (
-            self._lam_tron(dong_cao["ty_le_dat_moc_50pct"])
-            if dong_cao is not None
-            else None
-        )
+        bao_phu_thap = self._lam_tron(bao_phu_thap_goc)
+        bao_phu_cao = self._lam_tron(bao_phu_cao_goc)
+        dat_moc_thap = self._lam_tron(dat_moc_thap_goc)
+        dat_moc_cao = self._lam_tron(dat_moc_cao_goc)
+        tu_vong_thap = self._lam_tron(tu_vong_thap_goc)
+        tu_vong_cao = self._lam_tron(tu_vong_cao_goc)
 
-        tu_vong_thap = (
-            self._lam_tron(dong_thap["ty_le_tu_vong_tren_100k_trung_binh"])
-            if dong_thap is not None
-            else None
-        )
-        tu_vong_cao = (
-            self._lam_tron(dong_cao["ty_le_tu_vong_tren_100k_trung_binh"])
-            if dong_cao is not None
-            else None
-        )
-
-        chenh_bao_phu = self._tinh_ti_so(bao_phu_thap, bao_phu_cao)
-        chenh_dat_moc = self._tinh_ti_so(dat_moc_thap, dat_moc_cao)
-        chenh_tu_vong = self._tinh_ti_so(tu_vong_thap, tu_vong_cao)
+        chenh_bao_phu = self._tinh_ti_so(bao_phu_thap_goc, bao_phu_cao_goc)
+        chenh_dat_moc = self._tinh_ti_so(dat_moc_thap_goc, dat_moc_cao_goc)
+        chenh_tu_vong = self._tinh_ti_so(tu_vong_thap_goc, tu_vong_cao_goc)
 
         ket_qua: dict[str, object] = {
             "so_quoc_gia_nhom_thap": so_qg_thap,
@@ -350,7 +370,45 @@ class BoPhanTichCovid:
             "ty_le_tu_vong_tren_100k_nhom_thap": tu_vong_thap,
             "ty_le_tu_vong_tren_100k_nhom_cao": tu_vong_cao,
             "chenh_lech_tu_vong_lan": chenh_tu_vong,
-            "so_quoc_gia_ton_thuong_kep": int(len(ton_thuong_kep)),
+            "so_quoc_gia_ton_thuong_kep": len(ton_thuong_kep),
         }
         logger.info("%r: hoan tat tra loi cau hoi phan tich.", self)
         return ket_qua
+
+
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tổng hợp số liệu theo các cột phân nhóm được chỉ định.
+
+    Tham số:
+        df: Bảng dữ liệu đã làm sạch.
+        theo: Danh sách tên cột dùng để nhóm.
+
+    Trả về:
+        Bảng mới, mỗi dòng là một nhóm kèm các cột thống kê mô tả.
+
+    Ngoại lệ:
+        DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+        ThieuCotError: Khi một tên cột trong `theo` không có trong df.
+        LoiCauHinhError: Khi không nạp được cau_hinh.yaml.
+    """
+    cau_hinh = tai_cau_hinh_mac_dinh()
+    return BoPhanTichCovid(df, cau_hinh).tong_hop(theo)
+
+
+def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
+    """Tính toán bộ chỉ số trả lời trực tiếp câu hỏi phân tích của dự án.
+
+    Tham số:
+        df: Bảng dữ liệu đã làm sạch.
+
+    Trả về:
+        Từ điển chứa các chỉ số trả lời câu hỏi phân tích.
+
+    Ngoại lệ:
+        DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+        ThieuCotError: Khi bảng thiếu các cột bắt buộc để phân tích.
+        LoiCauHinhError: Khi không nạp được cau_hinh.yaml.
+    """
+    cau_hinh = tai_cau_hinh_mac_dinh()
+    return BoPhanTichCovid(df, cau_hinh).tra_loi_cau_hoi()
+

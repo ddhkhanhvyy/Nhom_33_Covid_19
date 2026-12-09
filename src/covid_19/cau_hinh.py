@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +43,22 @@ QUAN_HE_GHEP_HOP_LE: frozenset[str] = frozenset(
     {"one_to_one", "one_to_many", "many_to_one", "many_to_many"}
 )
 NHAN_NHOM_BAT_BUOC: tuple[str, ...] = ("thap", "trung_binh", "cao", "khong_ro")
+COT_NGHIEP_VU_BAT_BUOC: tuple[str, ...] = (
+    "ngay",
+    "ma_iso",
+    "tiem_du_lieu",
+    "tu_vong_moi",
+    "dan_so",
+    "ty_le_1_mui_goc",
+    "thieu_dinh_duong",
+)
+COT_TAO_MOI_BAT_BUOC: tuple[str, ...] = (
+    "ty_le_tiem_du_lieu",
+    "nhom_thieu_dinh_duong",
+    "thang",
+    "dat_moc_50pct",
+    "ty_le_tu_vong_tren_100k",
+)
 DPI_TOI_THIEU: int = 150
 
 
@@ -59,7 +76,7 @@ class CauHinhDuAn:
         """
         if not isinstance(du_lieu_goc, dict):
             raise LoiCauHinhError("Du lieu cau hinh dau vao phai la kieu dict.")
-        self.du_lieu_goc: dict[str, Any] = dict(du_lieu_goc)
+        self.du_lieu_goc: dict[str, Any] = copy.deepcopy(du_lieu_goc)
         self.kiem_tra_hop_le()
         self.seed: int = int(self.du_lieu_goc["du_an"]["seed"])
 
@@ -158,15 +175,17 @@ class CauHinhDuAn:
 
     @classmethod
     def _kiem_tra_duong_dan_tuong_doi(cls, ten_khoa: str, gia_tri: Any) -> None:
-        """Kiểm tra đường dẫn là chuỗi không rỗng và không phải đường dẫn tuyệt đối."""
+        """Kiểm tra đường dẫn là chuỗi tương đối hợp lệ, không leo thư mục."""
         chuoi = cls._kiem_tra_chuoi_khong_rong(ten_khoa, gia_tri)
+        path = Path(chuoi)
         if (
-            Path(chuoi).is_absolute()
+            path.is_absolute()
             or chuoi.startswith(("/", "\\"))
             or chuoi[1:2] == ":"
+            or ".." in path.parts
         ):
             raise LoiCauHinhError(
-                f"Duong dan '{ten_khoa}' phai la duong dan tuong doi: '{gia_tri}'."
+                f"Duong dan '{ten_khoa}' phai la duong dan tuong doi an toan: '{gia_tri}'."
             )
 
     def _kiem_tra_du_an(self) -> None:
@@ -261,18 +280,39 @@ class CauHinhDuAn:
                 raise LoiCauHinhError(
                     f"Khoa 'cot_va_khoa_ghep.{khoa_list}' phai la list khong rong."
                 )
-
-        for khoa_bo in ("cot_loai_bo_covid", "cot_loai_bo_food"):
-            if khoa_bo in cot_va_khoa and not isinstance(cot_va_khoa[khoa_bo], list):
-                raise LoiCauHinhError(
-                    f"Khoa 'cot_va_khoa_ghep.{khoa_bo}' phai la kieu list."
+            for chi_so, ten_cot in enumerate(gia_tri_list):
+                self._kiem_tra_chuoi_khong_rong(
+                    f"cot_va_khoa_ghep.{khoa_list}[{chi_so}]", ten_cot
                 )
 
-        for khoa_dict in ("cot_nghiep_vu", "cot_tao_moi"):
+        for khoa_bo in ("cot_loai_bo_covid", "cot_loai_bo_food"):
+            if khoa_bo in cot_va_khoa:
+                if not isinstance(cot_va_khoa[khoa_bo], list):
+                    raise LoiCauHinhError(
+                        f"Khoa 'cot_va_khoa_ghep.{khoa_bo}' phai la kieu list."
+                    )
+                for chi_so, ten_cot in enumerate(cot_va_khoa[khoa_bo]):
+                    self._kiem_tra_chuoi_khong_rong(
+                        f"cot_va_khoa_ghep.{khoa_bo}[{chi_so}]", ten_cot
+                    )
+
+        for khoa_dict, khoa_con_bat_buoc in (
+            ("cot_nghiep_vu", COT_NGHIEP_VU_BAT_BUOC),
+            ("cot_tao_moi", COT_TAO_MOI_BAT_BUOC),
+        ):
             gia_tri_dict = cot_va_khoa.get(khoa_dict)
             if not isinstance(gia_tri_dict, dict) or not gia_tri_dict:
                 raise LoiCauHinhError(
                     f"Khoa 'cot_va_khoa_ghep.{khoa_dict}' phai la dict khong rong."
+                )
+            for khoa_con in khoa_con_bat_buoc:
+                if khoa_con not in gia_tri_dict:
+                    raise LoiCauHinhError(
+                        f"Khoa 'cot_va_khoa_ghep.{khoa_dict}' thieu '{khoa_con}'."
+                    )
+                self._kiem_tra_chuoi_khong_rong(
+                    f"cot_va_khoa_ghep.{khoa_dict}.{khoa_con}",
+                    gia_tri_dict[khoa_con],
                 )
 
         chuan_hoa = self.du_lieu_goc["chuan_hoa_danh_muc"]
@@ -315,12 +355,12 @@ class CauHinhDuAn:
                 raise LoiCauHinhError(
                     f"Khoa 'lam_sach_covid.{khoa_so}' phai la so (int/float)."
                 )
-        if (
-            lam_sach_covid["ty_le_tiem_toi_thieu"]
-            >= lam_sach_covid["ty_le_tiem_toi_da"]
-        ):
+        ty_le_min = lam_sach_covid["ty_le_tiem_toi_thieu"]
+        ty_le_max = lam_sach_covid["ty_le_tiem_toi_da"]
+        if not (0 <= ty_le_min < ty_le_max <= 100):
             raise LoiCauHinhError(
-                "'ty_le_tiem_toi_thieu' phai nho hon 'ty_le_tiem_toi_da'."
+                "'ty_le_tiem_toi_thieu' va 'ty_le_tiem_toi_da' phai thuoc [0, 100] "
+                "va toi thieu < toi da."
             )
 
         lam_sach_food = self.du_lieu_goc["lam_sach_food"]
@@ -328,9 +368,10 @@ class CauHinhDuAn:
             "lam_sach_food.chuoi_nguong_thap",
             lam_sach_food.get("chuoi_nguong_thap"),
         )
-        if not self._la_so(lam_sach_food.get("gia_tri_thay_the_nguong_thap")):
+        gt_thay_the = lam_sach_food.get("gia_tri_thay_the_nguong_thap")
+        if not self._la_so(gt_thay_the) or not (0 <= gt_thay_the <= 100):
             raise LoiCauHinhError(
-                "Khoa 'lam_sach_food.gia_tri_thay_the_nguong_thap' phai la so."
+                "Khoa 'lam_sach_food.gia_tri_thay_the_nguong_thap' phai la so trong [0, 100]."
             )
         if not isinstance(
             lam_sach_food.get("loai_thieu_dinh_duong_null_khi_phan_nhom"), bool
@@ -344,9 +385,10 @@ class CauHinhDuAn:
             raise LoiCauHinhError(
                 "'nguong_dinh_duong_thap' va 'nguong_dinh_duong_cao' phai la so."
             )
-        if nguong_thap >= nguong_cao:
+        if not (0 <= nguong_thap < nguong_cao <= 100):
             raise LoiCauHinhError(
-                "'nguong_dinh_duong_thap' phai nho hon 'nguong_dinh_duong_cao'."
+                "'nguong_dinh_duong_thap' va 'nguong_dinh_duong_cao' phai thuoc [0, 100] "
+                "va nguong thap < nguong cao."
             )
         nhan_nhom = lam_sach_food.get("nhan_nhom")
         if not isinstance(nhan_nhom, dict):
@@ -380,7 +422,29 @@ class CauHinhDuAn:
             raise LoiCauHinhError(
                 f"Khoa 'bieu_do.dpi' phai la so nguyen >= {DPI_TOI_THIEU}."
             )
-        self._kiem_tra_chuoi_khong_rong("bieu_do.dinh_dang", bieu_do.get("dinh_dang"))
+        dinh_dang = self._kiem_tra_chuoi_khong_rong(
+            "bieu_do.dinh_dang", bieu_do.get("dinh_dang")
+        )
+        if dinh_dang.lstrip(".").lower() != "png":
+            raise LoiCauHinhError(
+                f"Khoa 'bieu_do.dinh_dang' phai la 'png' theo Muc 5.7: '{dinh_dang}'."
+            )
+        if "top_n_ton_thuong_kep" in bieu_do:
+            top_n = bieu_do["top_n_ton_thuong_kep"]
+            if not isinstance(top_n, int) or isinstance(top_n, bool) or top_n <= 0:
+                raise LoiCauHinhError(
+                    "Khoa 'bieu_do.top_n_ton_thuong_kep' phai la so nguyen duong (> 0)."
+                )
+        if "ten_tep_bieu_do" in bieu_do:
+            ten_tep = bieu_do["ten_tep_bieu_do"]
+            if not isinstance(ten_tep, dict) or not ten_tep:
+                raise LoiCauHinhError(
+                    "Khoa 'bieu_do.ten_tep_bieu_do' phai la dict khong rong."
+                )
+            for k_ten, v_ten in ten_tep.items():
+                self._kiem_tra_chuoi_khong_rong(
+                    f"bieu_do.ten_tep_bieu_do.{k_ten}", v_ten
+                )
         kich_thuoc = bieu_do.get("kich_thuoc_mac_dinh")
         if (
             not isinstance(kich_thuoc, list)
@@ -427,3 +491,19 @@ class CauHinhDuAn:
         self._kiem_tra_cot_va_khoa()
         nhan_nhom = self._kiem_tra_lam_sach()
         self._kiem_tra_phan_tich_va_bieu_do(nhan_nhom)
+
+
+def tai_cau_hinh_mac_dinh() -> CauHinhDuAn:
+    """Đọc đối tượng CauHinhDuAn từ cau_hinh.yaml tại thư mục làm việc hoặc gốc dự án.
+
+    Trả về:
+        Đối tượng CauHinhDuAn đã được kiểm tra tính hợp lệ.
+
+    Ngoại lệ:
+        LoiCauHinhError: Khi không tìm thấy hoặc tệp cấu hình không hợp lệ.
+    """
+    duong_dan = Path("cau_hinh.yaml")
+    if not duong_dan.is_file():
+        duong_dan = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
+    return CauHinhDuAn.tu_tep_yaml(duong_dan)
+
