@@ -6,15 +6,13 @@ import logging
 from pathlib import Path
 
 import matplotlib
-
-matplotlib.use("Agg")
-
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
-from .cau_hinh import CauHinhDuAn
-from .lop_co_so import DuLieuRongError, ThieuCotError
+from .cau_hinh import CauHinhDuAn, tai_cau_hinh_mac_dinh
+from .lop_co_so import DuLieuRongError, LoiNapDuLieuError, ThieuCotError
 from .phan_tich import BoPhanTichCovid
 
 logger = logging.getLogger(__name__)
@@ -39,6 +37,15 @@ class BoVeBieuDo:
         )
         self._co_chu: int = int(bd_cfg["phong_chu_co"])
         self._bang_mau: dict[str, str] = dict(bd_cfg["bang_mau_nhom"])
+        self._top_n_kep: int = int(bd_cfg.get("top_n_ton_thuong_kep", 15))
+        ten_tep_mac_dinh = {
+            "so_sanh_bao_phu": "h1_so_sanh_bao_phu_vac_xin",
+            "dien_bien_theo_thang": "h2_dien_bien_theo_thang",
+            "tuong_quan_dinh_duong_tu_vong": "h3_tuong_quan_dinh_duong_tu_vong",
+            "nhom_ton_thuong_kep": "h4_nhom_ton_thuong_kep",
+        }
+        ten_tep_cfg = bd_cfg.get("ten_tep_bieu_do") or {}
+        self._ten_tep: dict[str, str] = {**ten_tep_mac_dinh, **ten_tep_cfg}
 
         ghep = self._cau_hinh.du_lieu_goc["cot_va_khoa_ghep"]
         self._khoa_quoc_gia: str = ghep["khoa_trai_covid"]
@@ -85,9 +92,127 @@ class BoVeBieuDo:
             nhom.append(self._nhan_nhom["khong_ro"])
         return nhom
 
-    def _ap_dung_phong_chu(self) -> None:
-        """Áp dụng cỡ chữ đọc từ cấu hình cho matplotlib."""
-        plt.rcParams.update({"font.size": self._co_chu})
+    @staticmethod
+    def _tao_figure(kich_thuoc: tuple[float, float]) -> Figure:
+        """Tạo đối tượng Figure gắn FigureCanvasAgg mà không gây tác dụng phụ pyplot."""
+        fig = Figure(figsize=kich_thuoc)
+        FigureCanvasAgg(fig)
+        return fig
+
+    @staticmethod
+    def _dinh_dang_khoang_thang(cac_thang: list[str]) -> str:
+        """Tạo chuỗi khoảng thời gian (MM/YYYY - MM/YYYY) động từ danh sách tháng."""
+        if not cac_thang:
+            return ""
+
+        def _doi_dinh_dang(thang_iso: str) -> str:
+            phan = thang_iso.split("-")
+            if len(phan) == 2:
+                return f"{phan[1]}/{phan[0]}"
+            return thang_iso
+
+        return f" ({_doi_dinh_dang(cac_thang[0])} - {_doi_dinh_dang(cac_thang[-1])})"
+
+    def _ve_so_sanh_tu_phan_tich(
+        self,
+        bo_pt: BoPhanTichCovid,
+        thu_muc: Path,
+    ) -> Path:
+        """Dựng biểu đồ h1 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
+        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
+        bang = bo_pt.tong_hop([cot_nhom])
+
+        nhom_ve = self._danh_sach_nhom_hien_thi()
+        bang = bang[bang[cot_nhom].isin(nhom_ve)].reset_index(drop=True)
+
+        duong_dan = thu_muc / f"{self._ten_tep['so_sanh_bao_phu']}.{self._dinh_dang}"
+        with matplotlib.rc_context({"font.size": self._co_chu}):
+            fig = self._tao_figure((self._kich_thuoc[0] * 1.2, self._kich_thuoc[1]))
+            try:
+                ax1, ax2 = fig.subplots(1, 2)
+                if bang.empty:
+                    for ax in (ax1, ax2):
+                        ax.text(
+                            0.5,
+                            0.5,
+                            "Khong co du lieu nhom de hien thi",
+                            ha="center",
+                            va="center",
+                            transform=ax.transAxes,
+                        )
+                else:
+                    nhan_truc = bang[cot_nhom].tolist()
+                    mau_sac = [self._bang_mau.get(n, "#666666") for n in nhan_truc]
+                    vi_tri = np.arange(len(nhan_truc))
+
+                    gia_tri_1 = (
+                        bang["ty_le_tiem_du_lieu_trung_binh"].fillna(0.0).to_numpy()
+                    )
+                    cot_1 = ax1.bar(vi_tri, gia_tri_1, color=mau_sac, edgecolor="#333333")
+                    ax1.axhline(
+                        self._moc_bao_phu,
+                        color="#333333",
+                        linestyle="--",
+                        linewidth=1.2,
+                        label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+                    )
+                    ax1.set_xticks(vi_tri)
+                    ax1.set_xticklabels(nhan_truc, rotation=15, ha="right")
+                    ax1.legend(loc="upper right")
+                    for bar, val in zip(cot_1, gia_tri_1):
+                        ax1.text(
+                            bar.get_x() + bar.get_width() / 2,
+                            val + 1.5,
+                            f"{val:.1f}%",
+                            ha="center",
+                            va="bottom",
+                        )
+
+                    gia_tri_2 = bang["ty_le_dat_moc_50pct"].fillna(0.0).to_numpy()
+                    cot_2 = ax2.bar(
+                        vi_tri,
+                        gia_tri_2,
+                        color=mau_sac,
+                        edgecolor="#333333",
+                        label=nhan_truc,
+                    )
+                    ax2.set_xticks(vi_tri)
+                    ax2.set_xticklabels(nhan_truc, rotation=15, ha="right")
+                    ax2.legend(title="Nhom thieu dinh duong", loc="upper right")
+                    for bar, val, n_qg in zip(cot_2, gia_tri_2, bang["so_quoc_gia"]):
+                        ax2.text(
+                            bar.get_x() + bar.get_width() / 2,
+                            val + 1.5,
+                            f"{val:.1f}%\n(n={int(n_qg)})",
+                            ha="center",
+                            va="bottom",
+                        )
+
+                ax1.set_title("Ty le tiem du lieu trung binh theo nhom")
+                ax1.set_xlabel("Nhom ty le thieu dinh duong")
+                ax1.set_ylabel("Ty le bao phu tiem du lieu (%)")
+                ax1.set_ylim(0, 105)
+                ax1.grid(axis="y", linestyle=":", alpha=0.6)
+
+                ax2.set_title(
+                    f"Ty le quoc gia dat moc {self._moc_bao_phu:.0f}% tiem du lieu"
+                )
+                ax2.set_xlabel("Nhom ty le thieu dinh duong")
+                ax2.set_ylabel("Ty le quoc gia dat moc (%)")
+                ax2.set_ylim(0, 115)
+                ax2.grid(axis="y", linestyle=":", alpha=0.6)
+
+                fig.suptitle(
+                    "So sanh bao phu vac xin COVID-19 theo muc do thieu dinh duong",
+                    fontweight="bold",
+                )
+                fig.tight_layout()
+                fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+            finally:
+                fig.clear()
+
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
 
     def ve_so_sanh_bao_phu_vac_xin(
         self,
@@ -104,81 +229,8 @@ class BoVeBieuDo:
             Đường dẫn tệp PNG đã lưu.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        self._ap_dung_phong_chu()
-
-        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        bang = bo_pt.tong_hop([cot_nhom])
-
-        nhom_ve = self._danh_sach_nhom_hien_thi()
-        bang = bang[bang[cot_nhom].isin(nhom_ve)].reset_index(drop=True)
-
-        duong_dan = thu_muc / f"h1_so_sanh_bao_phu_vac_xin.{self._dinh_dang}"
-        fig, (ax1, ax2) = plt.subplots(
-            1, 2, figsize=(self._kich_thuoc[0] * 1.2, self._kich_thuoc[1])
-        )
-        try:
-            nhan_truc = bang[cot_nhom].tolist()
-            mau_sac = [self._bang_mau.get(n, "#666666") for n in nhan_truc]
-            vi_tri = np.arange(len(nhan_truc))
-
-            gia_tri_1 = bang["ty_le_tiem_du_lieu_trung_binh"].fillna(0.0).to_numpy()
-            cot_1 = ax1.bar(vi_tri, gia_tri_1, color=mau_sac, edgecolor="#333333")
-            ax1.axhline(
-                self._moc_bao_phu,
-                color="#333333",
-                linestyle="--",
-                linewidth=1.2,
-                label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
-            )
-            ax1.set_title("Ty le tiem du lieu trung binh theo nhom")
-            ax1.set_xlabel("Nhom ty le thieu dinh duong")
-            ax1.set_ylabel("Ty le bao phu tiem du lieu (%)")
-            ax1.set_xticks(vi_tri)
-            ax1.set_xticklabels(nhan_truc, rotation=15, ha="right")
-            ax1.set_ylim(0, 105)
-            ax1.grid(axis="y", linestyle=":", alpha=0.6)
-            ax1.legend(loc="upper right")
-            for bar, val in zip(cot_1, gia_tri_1):
-                ax1.text(
-                    bar.get_x() + bar.get_width() / 2,
-                    val + 1.5,
-                    f"{val:.1f}%",
-                    ha="center",
-                    va="bottom",
-                )
-
-            gia_tri_2 = bang["ty_le_dat_moc_50pct"].fillna(0.0).to_numpy()
-            cot_2 = ax2.bar(vi_tri, gia_tri_2, color=mau_sac, edgecolor="#333333")
-            ax2.set_title(
-                f"Ty le quoc gia dat moc {self._moc_bao_phu:.0f}% tiem du lieu"
-            )
-            ax2.set_xlabel("Nhom ty le thieu dinh duong")
-            ax2.set_ylabel("Ty le quoc gia dat moc (%)")
-            ax2.set_xticks(vi_tri)
-            ax2.set_xticklabels(nhan_truc, rotation=15, ha="right")
-            ax2.set_ylim(0, 110)
-            ax2.grid(axis="y", linestyle=":", alpha=0.6)
-            for bar, val, n_qg in zip(cot_2, gia_tri_2, bang["so_quoc_gia"]):
-                ax2.text(
-                    bar.get_x() + bar.get_width() / 2,
-                    val + 1.5,
-                    f"{val:.1f}%\n(n={int(n_qg)})",
-                    ha="center",
-                    va="bottom",
-                )
-
-            fig.suptitle(
-                "So sanh bao phu vac xin COVID-19 theo muc do thieu dinh duong",
-                fontweight="bold",
-            )
-            fig.tight_layout()
-            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
-        finally:
-            plt.close(fig)
-
-        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
-        return duong_dan
+        return self._ve_so_sanh_tu_phan_tich(bo_pt, thu_muc)
 
     def ve_dien_bien_theo_thang(
         self,
@@ -195,7 +247,6 @@ class BoVeBieuDo:
             Đường dẫn tệp PNG đã lưu.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        self._ap_dung_phong_chu()
 
         cot_thang = self._cot_moi["thang"]
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
@@ -207,12 +258,23 @@ class BoVeBieuDo:
             raise ThieuCotError(
                 f"Khong the ve dien bien theo thang vi thieu cot: {cot_thieu}."
             )
+        cot_toan_nan = [
+            c
+            for c in [self._khoa_quoc_gia, cot_thang, cot_tiem_du]
+            if bool(df[c].isna().all())
+        ]
+        if cot_toan_nan:
+            raise DuLieuRongError(
+                f"Khong the ve dien bien theo thang vi cot toan NaN: {cot_toan_nan}."
+            )
 
         tam = df.copy()
         nhan_kr = self._nhan_nhom["khong_ro"]
-        if isinstance(tam[cot_nhom].dtype, pd.CategoricalDtype):
-            if nhan_kr not in tam[cot_nhom].cat.categories:
-                tam[cot_nhom] = tam[cot_nhom].cat.add_categories([nhan_kr])
+        if (
+            isinstance(tam[cot_nhom].dtype, pd.CategoricalDtype)
+            and nhan_kr not in tam[cot_nhom].cat.categories
+        ):
+            tam[cot_nhom] = tam[cot_nhom].cat.add_categories([nhan_kr])
         tam[cot_nhom] = tam[cot_nhom].fillna(nhan_kr)
 
         theo_qg_thang = tam.groupby(
@@ -231,44 +293,133 @@ class BoVeBieuDo:
         )
 
         nhom_ve = self._danh_sach_nhom_hien_thi()
-        duong_dan = thu_muc / f"h2_dien_bien_theo_thang.{self._dinh_dang}"
+        theo_thang_ve = theo_thang[theo_thang[cot_nhom].isin(nhom_ve)]
+        cac_thang = sorted(
+            theo_thang_ve[cot_thang].dropna().astype(str).unique().tolist()
+        )
+        chi_so_thang = {thang: idx for idx, thang in enumerate(cac_thang)}
+        duong_dan = (
+            thu_muc / f"{self._ten_tep['dien_bien_theo_thang']}.{self._dinh_dang}"
+        )
 
-        fig, ax = plt.subplots(figsize=self._kich_thuoc)
-        try:
-            for nhom in nhom_ve:
-                du_lieu_nhom = theo_thang[theo_thang[cot_nhom] == nhom]
-                if du_lieu_nhom.empty:
-                    continue
-                ax.plot(
-                    du_lieu_nhom[cot_thang].astype(str),
-                    du_lieu_nhom[cot_tiem_du],
-                    marker="o",
-                    linewidth=2.2,
-                    label=nhom,
-                    color=self._bang_mau.get(nhom, "#666666"),
+        with matplotlib.rc_context({"font.size": self._co_chu}):
+            fig = self._tao_figure(self._kich_thuoc)
+            try:
+                ax = fig.subplots()
+                for nhom in nhom_ve:
+                    du_lieu_nhom = theo_thang_ve[theo_thang_ve[cot_nhom] == nhom]
+                    if du_lieu_nhom.empty:
+                        continue
+                    vi_tri_x = du_lieu_nhom[cot_thang].astype(str).map(chi_so_thang)
+                    ax.plot(
+                        vi_tri_x,
+                        du_lieu_nhom[cot_tiem_du],
+                        marker="o",
+                        linewidth=2.2,
+                        label=nhom,
+                        color=self._bang_mau.get(nhom, "#666666"),
+                    )
+
+                ax.axhline(
+                    self._moc_bao_phu,
+                    color="#333333",
+                    linestyle="--",
+                    linewidth=1.2,
+                    label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
                 )
+                khoang_thang = self._dinh_dang_khoang_thang(cac_thang)
+                ax.set_title(
+                    f"Dien bien ty le bao phu tiem du lieu theo thang{khoang_thang}",
+                    fontweight="bold",
+                )
+                ax.set_xlabel("Thang (YYYY-MM)")
+                ax.set_ylabel("Ty le bao phu tiem du lieu trung binh (%)")
+                ax.set_ylim(0, 100)
+                if cac_thang:
+                    ax.set_xticks(range(len(cac_thang)))
+                    ax.set_xticklabels(cac_thang, rotation=45, ha="right")
+                ax.grid(True, linestyle=":", alpha=0.6)
+                ax.legend(title="Nhom thieu dinh duong", loc="upper left")
+                fig.tight_layout()
+                fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+            finally:
+                fig.clear()
 
-            ax.axhline(
-                self._moc_bao_phu,
-                color="#333333",
-                linestyle="--",
-                linewidth=1.2,
-                label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
+        return duong_dan
+
+    def _ve_tuong_quan_tu_phan_tich(
+        self,
+        bo_pt: BoPhanTichCovid,
+        df: pd.DataFrame,
+        thu_muc: Path,
+    ) -> Path:
+        """Dựng biểu đồ h3 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
+        cot_thieu_dd = self._cot_nv["thieu_dinh_duong"]
+        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
+        cot_tv_100k = self._cot_moi["ty_le_tu_vong_tren_100k"]
+
+        if cot_thieu_dd not in df.columns:
+            raise ThieuCotError(
+                f"Khong the ve bieu do tuong quan vi thieu cot '{cot_thieu_dd}'."
             )
-            ax.set_title(
-                "Dien bien ty le bao phu tiem du lieu theo thang (12/2020 - 03/2022)",
-                fontweight="bold",
-            )
-            ax.set_xlabel("Thang (YYYY-MM)")
-            ax.set_ylabel("Ty le bao phu tiem du lieu trung binh (%)")
-            ax.set_ylim(0, 100)
-            ax.tick_params(axis="x", rotation=45)
-            ax.grid(True, linestyle=":", alpha=0.6)
-            ax.legend(title="Nhom thieu dinh duong", loc="upper left")
-            fig.tight_layout()
-            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
-        finally:
-            plt.close(fig)
+
+        bang_qg = bo_pt.tong_hop([self._khoa_quoc_gia])
+        bang_ve = bang_qg.dropna(subset=[cot_thieu_dd, cot_tv_100k])
+
+        nhom_ve = self._danh_sach_nhom_hien_thi()
+        ten_tep = self._ten_tep["tuong_quan_dinh_duong_tu_vong"]
+        duong_dan = thu_muc / f"{ten_tep}.{self._dinh_dang}"
+
+        with matplotlib.rc_context({"font.size": self._co_chu}):
+            fig = self._tao_figure(self._kich_thuoc)
+            try:
+                ax = fig.subplots()
+                for nhom in nhom_ve:
+                    du_lieu_nhom = bang_ve[bang_ve[cot_nhom] == nhom]
+                    if du_lieu_nhom.empty:
+                        continue
+                    ax.scatter(
+                        du_lieu_nhom[cot_thieu_dd],
+                        du_lieu_nhom[cot_tv_100k],
+                        label=f"{nhom} (n={len(du_lieu_nhom)})",
+                        color=self._bang_mau.get(nhom, "#666666"),
+                        alpha=0.78,
+                        s=55,
+                        edgecolors="#222222",
+                        linewidths=0.5,
+                    )
+
+                mau_thap = self._bang_mau.get(self._nhan_nhom["thap"], "#2E86AB")
+                mau_cao = self._bang_mau.get(self._nhan_nhom["cao"], "#D1495B")
+                ax.axvline(
+                    self._nguong_thap,
+                    color=mau_thap,
+                    linestyle="--",
+                    linewidth=1.1,
+                    label=f"Nguong thap ({self._nguong_thap:.0f}%)",
+                )
+                ax.axvline(
+                    self._nguong_cao,
+                    color=mau_cao,
+                    linestyle="--",
+                    linewidth=1.1,
+                    label=f"Nguong cao ({self._nguong_cao:.0f}%)",
+                )
+                ax.set_title(
+                    "Tuong quan giua ty le thieu dinh duong va ty le tu vong COVID-19",
+                    fontweight="bold",
+                )
+                ax.set_xlabel("Ty le thieu dinh duong (%)")
+                ax.set_ylabel(
+                    f"Ty le tu vong COVID-19 (ca / {int(self._he_so_tu_vong):,} dan)"
+                )
+                ax.grid(True, linestyle=":", alpha=0.6)
+                ax.legend(loc="upper right")
+                fig.tight_layout()
+                fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+            finally:
+                fig.clear()
 
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
@@ -288,69 +439,72 @@ class BoVeBieuDo:
             Đường dẫn tệp PNG đã lưu.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        self._ap_dung_phong_chu()
-
-        cot_thieu_dd = self._cot_nv["thieu_dinh_duong"]
-        cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
-        cot_tv_100k = self._cot_moi["ty_le_tu_vong_tren_100k"]
-
-        if cot_thieu_dd not in df.columns:
-            raise ThieuCotError(
-                f"Khong the ve bieu do tuong quan vi thieu cot '{cot_thieu_dd}'."
-            )
-
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        bang_qg = bo_pt.tong_hop([self._khoa_quoc_gia])
-        bang_ve = bang_qg.dropna(subset=[cot_thieu_dd, cot_tv_100k])
+        return self._ve_tuong_quan_tu_phan_tich(bo_pt, df, thu_muc)
 
-        nhom_ve = self._danh_sach_nhom_hien_thi()
-        duong_dan = thu_muc / f"h3_tuong_quan_dinh_duong_tu_vong.{self._dinh_dang}"
+    def _ve_ton_thuong_kep_tu_phan_tich(
+        self,
+        bo_pt: BoPhanTichCovid,
+        thu_muc: Path,
+    ) -> Path:
+        """Dựng biểu đồ h4 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
+        cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
+        bang_kep = bo_pt.xac_dinh_nhom_ton_thuong_kep().head(self._top_n_kep)
 
-        fig, ax = plt.subplots(figsize=self._kich_thuoc)
-        try:
-            for nhom in nhom_ve:
-                du_lieu_nhom = bang_ve[bang_ve[cot_nhom] == nhom]
-                if du_lieu_nhom.empty:
-                    continue
-                ax.scatter(
-                    du_lieu_nhom[cot_thieu_dd],
-                    du_lieu_nhom[cot_tv_100k],
-                    label=f"{nhom} (n={len(du_lieu_nhom)})",
-                    color=self._bang_mau.get(nhom, "#666666"),
-                    alpha=0.78,
-                    s=55,
-                    edgecolors="#222222",
-                    linewidths=0.5,
+        duong_dan = (
+            thu_muc / f"{self._ten_tep['nhom_ton_thuong_kep']}.{self._dinh_dang}"
+        )
+        with matplotlib.rc_context({"font.size": self._co_chu}):
+            fig = self._tao_figure(self._kich_thuoc)
+            try:
+                ax = fig.subplots()
+                mau_cao = self._bang_mau.get(self._nhan_nhom["cao"], "#D1495B")
+                if bang_kep.empty:
+                    ax.text(
+                        0.5,
+                        0.5,
+                        "Khong co quoc gia nao thuoc nhom ton thuong kep",
+                        ha="center",
+                        va="center",
+                        transform=ax.transAxes,
+                    )
+                else:
+                    du_lieu_ve = bang_kep.iloc[::-1]
+                    gia_tri = du_lieu_ve[cot_tiem_du].fillna(0.0).to_numpy()
+                    quoc_gia = du_lieu_ve[self._khoa_quoc_gia].astype(str).tolist()
+                    cac_thanh = ax.barh(
+                        quoc_gia, gia_tri, color=mau_cao, edgecolor="#333333"
+                    )
+                    ax.axvline(
+                        self._moc_bao_phu,
+                        color="#333333",
+                        linestyle="--",
+                        linewidth=1.2,
+                        label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
+                    )
+                    for thanh, val in zip(cac_thanh, gia_tri):
+                        ax.text(
+                            val + 0.8,
+                            thanh.get_y() + thanh.get_height() / 2,
+                            f"{val:.1f}%",
+                            va="center",
+                        )
+                    ax.set_xlim(
+                        0, max(self._moc_bao_phu + 10, float(np.max(gia_tri)) + 10)
+                    )
+                    ax.legend(loc="lower right")
+
+                ax.set_title(
+                    "Top quoc gia ton thuong kep (thieu dinh duong cao, chua dat moc tiem)",
+                    fontweight="bold",
                 )
-
-            ax.axvline(
-                self._nguong_thap,
-                color="#2E86AB",
-                linestyle="--",
-                linewidth=1.1,
-                label=f"Nguong thap ({self._nguong_thap:.0f}%)",
-            )
-            ax.axvline(
-                self._nguong_cao,
-                color="#D1495B",
-                linestyle="--",
-                linewidth=1.1,
-                label=f"Nguong cao ({self._nguong_cao:.0f}%)",
-            )
-            ax.set_title(
-                "Tuong quan giua ty le thieu dinh duong va ty le tu vong COVID-19",
-                fontweight="bold",
-            )
-            ax.set_xlabel("Ty le thieu dinh duong (%)")
-            ax.set_ylabel(
-                f"Ty le tu vong COVID-19 (ca / {int(self._he_so_tu_vong):,} dan)"
-            )
-            ax.grid(True, linestyle=":", alpha=0.6)
-            ax.legend(loc="upper right")
-            fig.tight_layout()
-            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
-        finally:
-            plt.close(fig)
+                ax.set_xlabel("Ty le bao phu tiem du lieu (%)")
+                ax.set_ylabel("Quoc gia")
+                ax.grid(axis="x", linestyle=":", alpha=0.6)
+                fig.tight_layout()
+                fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
+            finally:
+                fig.clear()
 
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
@@ -370,63 +524,8 @@ class BoVeBieuDo:
             Đường dẫn tệp PNG đã lưu.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        self._ap_dung_phong_chu()
-
-        cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        bang_kep = bo_pt.xac_dinh_nhom_ton_thuong_kep().head(15)
-
-        duong_dan = thu_muc / f"h4_nhom_ton_thuong_kep.{self._dinh_dang}"
-        fig, ax = plt.subplots(figsize=self._kich_thuoc)
-        try:
-            mau_cao = self._bang_mau.get(self._nhan_nhom["cao"], "#D1495B")
-            if bang_kep.empty:
-                ax.text(
-                    0.5,
-                    0.5,
-                    "Khong co quoc gia nao thuoc nhom ton thuong kep",
-                    ha="center",
-                    va="center",
-                    transform=ax.transAxes,
-                )
-            else:
-                du_lieu_ve = bang_kep.iloc[::-1]
-                gia_tri = du_lieu_ve[cot_tiem_du].fillna(0.0).to_numpy()
-                quoc_gia = du_lieu_ve[self._khoa_quoc_gia].astype(str).tolist()
-                cac_thanh = ax.barh(
-                    quoc_gia, gia_tri, color=mau_cao, edgecolor="#333333"
-                )
-                ax.axvline(
-                    self._moc_bao_phu,
-                    color="#333333",
-                    linestyle="--",
-                    linewidth=1.2,
-                    label=f"Moc muc tieu ({self._moc_bao_phu:.0f}%)",
-                )
-                for thanh, val in zip(cac_thanh, gia_tri):
-                    ax.text(
-                        val + 0.8,
-                        thanh.get_y() + thanh.get_height() / 2,
-                        f"{val:.1f}%",
-                        va="center",
-                    )
-                ax.set_xlim(0, max(self._moc_bao_phu + 10, float(np.max(gia_tri)) + 10))
-                ax.legend(loc="lower right")
-
-            ax.set_title(
-                "Top quoc gia ton thuong kep (thieu dinh duong cao, chua dat moc tiem)",
-                fontweight="bold",
-            )
-            ax.set_xlabel("Ty le bao phu tiem du lieu (%)")
-            ax.set_ylabel("Quoc gia")
-            ax.grid(axis="x", linestyle=":", alpha=0.6)
-            fig.tight_layout()
-            fig.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
-        finally:
-            plt.close(fig)
-
-        logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
-        return duong_dan
+        return self._ve_ton_thuong_kep_tu_phan_tich(bo_pt, thu_muc)
 
     def ve_tat_ca(self, df: pd.DataFrame, thu_muc_ra: Path) -> list[Path]:
         """Vẽ toàn bộ 4 biểu đồ phân tích cốt lõi và trả về danh sách đường dẫn PNG.
@@ -439,11 +538,35 @@ class BoVeBieuDo:
             Danh sách đối tượng Path trỏ tới các tệp PNG đã xuất.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
         danh_sach = [
-            self.ve_so_sanh_bao_phu_vac_xin(df, thu_muc),
+            self._ve_so_sanh_tu_phan_tich(bo_pt, thu_muc),
             self.ve_dien_bien_theo_thang(df, thu_muc),
-            self.ve_tuong_quan_dinh_duong_tu_vong(df, thu_muc),
-            self.ve_nhom_ton_thuong_kep(df, thu_muc),
+            self._ve_tuong_quan_tu_phan_tich(bo_pt, df, thu_muc),
+            self._ve_ton_thuong_kep_tu_phan_tich(bo_pt, thu_muc),
         ]
         logger.info("%r: da ve tong cong %d bieu do.", self, len(danh_sach))
         return danh_sach
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Vẽ toàn bộ biểu đồ phân tích và lưu tệp PNG vào thư mục đầu ra.
+
+    Tham số:
+        df: Bảng dữ liệu đã làm sạch.
+        thu_muc_ra: Thư mục lưu các tệp ảnh PNG đầu ra.
+
+    Trả về:
+        Danh sách đối tượng Path trỏ tới các tệp biểu đồ đã xuất.
+
+    Ngoại lệ:
+        LoiNapDuLieuError: Khi đường dẫn thư mục đầu ra không hợp lệ.
+        DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+        ThieuCotError: Khi bảng thiếu các cột cần thiết để vẽ biểu đồ.
+        LoiCauHinhError: Khi không nạp được cau_hinh.yaml.
+    """
+    if not isinstance(thu_muc_ra, (str, Path)) or not str(thu_muc_ra).strip():
+        raise LoiNapDuLieuError("Thu muc dau ra phai la chuoi hoac Path hop le.")
+    cau_hinh = tai_cau_hinh_mac_dinh()
+    return BoVeBieuDo(cau_hinh).ve_tat_ca(df, Path(thu_muc_ra))
+
