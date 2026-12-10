@@ -1,0 +1,5 @@
+Unnamed: 0,country,iso_code,date,total_vaccinations,people_vaccinated,people_fully_vaccinated,New_deaths,population,ratio
+0,Viet Nam,VNM,2021-05-10,100,80,60,0,100,80.0
+1,Viet Nam,VNM,2021-05-10,100,80,60,0,100,80.0
+2,Gibraltar,GIB,2021-06-05,300,120,110,3,100,120.0
+3,Albania,ALB,2021-06-07,,50,40,1,100,50.0
