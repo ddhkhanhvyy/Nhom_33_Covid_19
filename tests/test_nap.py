@@ -13,13 +13,13 @@ THU_MUC_SRC = Path(__file__).resolve().parents[1] / "src"
 if str(THU_MUC_SRC) not in sys.path:
     sys.path.insert(0, str(THU_MUC_SRC))
 
-from covid_19 import nap_du_lieu  # noqa: E402
-from covid_19.lop_co_so import (  # noqa: E402
+from covid_19 import nap_du_lieu
+from covid_19.lop_co_so import (
     LoiDuAn,
     LoiNapDuLieuError,
     ThieuCotError,
 )
-from covid_19.nap import NapCsv  # noqa: E402
+from covid_19.nap import NapCsv
 
 
 def _ghi_csv_mau(duong_dan: Path, noi_dung: str, ma_hoa: str = "utf-8-sig") -> Path:
@@ -249,3 +249,79 @@ def test_nap_csv_tham_so_khong_hop_le(tmp_path: Path) -> None:
         with pytest.raises(LoiNapDuLieuError) as loi_cot_sai:
             NapCsv(duong_dan=tep_mau, cot_bat_buoc=cot_sai)  # type: ignore[arg-type]
         assert isinstance(loi_cot_sai.value, LoiDuAn)
+
+
+def test_nap_du_lieu_chi_co_tieu_de_khong_dong(tmp_path: Path) -> None:
+    """Nạp tệp CSV chỉ có dòng tiêu đề đủ cột bắt buộc trả về DataFrame 0 dòng."""
+    tieu_de = "Country,Undernourished,Obesity,Animal Products,Vegetal Products\n"
+    tep_khong_dong = _ghi_csv_mau(tmp_path / "chi_co_tieu_de.csv", tieu_de)
+
+    df = nap_du_lieu(tep_khong_dong)
+
+    assert isinstance(df, pd.DataFrame)
+    assert len(df) == 0
+    assert list(df.columns) == [
+        "Country",
+        "Undernourished",
+        "Obesity",
+        "Animal Products",
+        "Vegetal Products",
+    ]
+
+
+def test_nap_du_lieu_duong_dan_chua_ky_tu_nul() -> None:
+    """Phát LoiNapDuLieuError (không rò ValueError) khi đường dẫn chứa ký tự NUL."""
+    with pytest.raises(LoiNapDuLieuError) as thong_tin_loi:
+        nap_du_lieu("duong_dan_loi\x00.csv")
+
+    assert isinstance(thong_tin_loi.value, LoiDuAn)
+
+
+def test_nap_du_lieu_cot_trung_sau_chuan_hoa(tmp_path: Path) -> None:
+    """Phát LoiNapDuLieuError khi tệp CSV có hai cột trùng tên sau chuẩn hóa."""
+    noi_dung = (
+        "Country, Country ,Undernourished,Obesity,Animal Products,Vegetal Products\n"
+        "Vietnam,Vietnam,<2.5,2.1,12.5,37.5\n"
+    )
+    tep_trung = _ghi_csv_mau(tmp_path / "cot_trung.csv", noi_dung)
+
+    with pytest.raises(LoiNapDuLieuError) as thong_tin_loi:
+        nap_du_lieu(tep_trung)
+
+    assert isinstance(thong_tin_loi.value, LoiDuAn)
+    assert "Country" in str(thong_tin_loi.value)
+
+
+def test_nap_du_lieu_khong_ghi_log_thanh_cong_khi_thieu_cot(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Không ghi log nạp thành công khi tệp thất bại ở bước kiểm tra cột bắt buộc."""
+    tep_thieu = _ghi_csv_mau(tmp_path / "thieu_cot_log.csv", "cot_a,cot_b\n1,2\n")
+
+    with (
+        caplog.at_level("INFO", logger="covid_19.nap"),
+        pytest.raises(ThieuCotError),
+    ):
+        nap_du_lieu(tep_thieu)
+
+    assert caplog.records == []
+
+
+def test_nap_csv_chuan_hoa_khoang_trang_va_ca_bien_dau_vao(tmp_path: Path) -> None:
+    """Kiểm tra chuẩn hóa khoảng trắng ở đường dẫn/cot_bat_buoc và bảo vệ kiểu biên."""
+    tep_mau = _ghi_csv_mau(tmp_path / "khoang_trang.csv", "  a  , b\tc \n1,2\n")
+
+    bo_nap = NapCsv(duong_dan=f"  {tep_mau}  ", cot_bat_buoc=["  a  ", "b   c"])
+    df = bo_nap.nap()
+    assert list(df.columns) == ["a", "b c"]
+    assert len(df) == 1
+
+    for dau_vao_sai in ("country", b"country", None, 123):
+        with pytest.raises(LoiNapDuLieuError) as loi_cot:
+            NapCsv.chuan_hoa_ten_cot(dau_vao_sai)  # type: ignore[arg-type]
+        assert isinstance(loi_cot.value, LoiDuAn)
+
+    with pytest.raises(LoiNapDuLieuError) as loi_df:
+        bo_nap.kiem_tra_cot_bat_buoc(None)  # type: ignore[arg-type]
+    assert isinstance(loi_df.value, LoiDuAn)

@@ -2,22 +2,24 @@
 
 from __future__ import annotations
 
+import struct
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.figure import Figure
 
 THU_MUC_GOC = Path(__file__).resolve().parents[1]
 THU_MUC_SRC = THU_MUC_GOC / "src"
 if str(THU_MUC_SRC) not in sys.path:
     sys.path.insert(0, str(THU_MUC_SRC))
 
-from covid_19 import ve_bieu_do  # noqa: E402
-from covid_19.bieu_do import BoVeBieuDo  # noqa: E402
-from covid_19.cau_hinh import CauHinhDuAn  # noqa: E402
-from covid_19.lop_co_so import (  # noqa: E402
+from covid_19 import ve_bieu_do
+from covid_19.bieu_do import BoVeBieuDo
+from covid_19.cau_hinh import CauHinhDuAn
+from covid_19.lop_co_so import (
     DuLieuRongError,
     LoiDuAn,
     LoiNapDuLieuError,
@@ -68,31 +70,53 @@ def df_sach_mau() -> pd.DataFrame:
     )
 
 
+def _doc_dpi_png(duong_dan: Path) -> int:
+    """Đọc mật độ điểm ảnh (DPI) từ chunk pHYs và xác nhận chữ ký PNG hợp lệ."""
+    du_lieu = duong_dan.read_bytes()
+    assert du_lieu.startswith(b"\x89PNG\r\n\x1a\n")
+    vi_tri = 8
+    while vi_tri + 8 <= len(du_lieu):
+        do_dai = struct.unpack(">I", du_lieu[vi_tri : vi_tri + 4])[0]
+        loai = du_lieu[vi_tri + 4 : vi_tri + 8]
+        noi_dung = du_lieu[vi_tri + 8 : vi_tri + 8 + do_dai]
+        if loai == b"pHYs" and len(noi_dung) == 9:
+            px_tren_met_x, _, don_vi = struct.unpack(">IIB", noi_dung)
+            if don_vi == 1:
+                return round(px_tren_met_x * 0.0254)
+        vi_tri += 12 + do_dai
+    return 0
+
+
 def test_ve_bieu_do_xuat_du_tep_png_vao_tmp_path(
     df_sach_mau: pd.DataFrame,
     tmp_path: Path,
 ) -> None:
-    """Kiểm tra ve_bieu_do() xuất đủ 4 tệp PNG vào tmp_path, không sửa df gốc."""
+    """Kiểm tra ve_bieu_do() xuất đúng 4 PNG hợp lệ (DPI >= 150) và không sửa df gốc."""
     ban_sao_goc = df_sach_mau.copy(deep=True)
     cac_hinh = ve_bieu_do(df_sach_mau, tmp_path)
 
     pd.testing.assert_frame_equal(df_sach_mau, ban_sao_goc)
     assert len(cac_hinh) == 4
+    assert sorted(tmp_path.iterdir()) == sorted(cac_hinh)
     for hinh in cac_hinh:
         assert hinh.parent == tmp_path
         assert hinh.is_file()
         assert hinh.suffix == ".png"
         assert hinh.stat().st_size > 0
+        assert _doc_dpi_png(hinh) >= 150
 
 
 def test_ve_bieu_do_bang_rong_va_cot_toan_nan_phat_loi(
     df_sach_mau: pd.DataFrame,
     tmp_path: Path,
 ) -> None:
-    """Kiểm tra ve_bieu_do() phát DuLieuRongError khi bảng rỗng hoặc cột toàn NaN."""
+    """Kiểm tra ve_bieu_do() phát DuLieuRongError khi bảng rỗng, None hoặc cột toàn NaN."""
     with pytest.raises(DuLieuRongError) as loi_rong:
         ve_bieu_do(pd.DataFrame(), tmp_path)
     assert isinstance(loi_rong.value, LoiDuAn)
+
+    with pytest.raises(DuLieuRongError):
+        ve_bieu_do(None, tmp_path)  # type: ignore[arg-type]
 
     df_nan = pd.DataFrame({"country": [np.nan], "ty_le_tiem_du_lieu": [np.nan]})
     with pytest.raises(DuLieuRongError):
@@ -164,3 +188,36 @@ def test_ve_bieu_do_chi_co_nhom_khong_ro_khong_loi(
     for hinh in cac_hinh:
         assert hinh.is_file()
         assert hinh.stat().st_size > 0
+
+
+def test_ve_bieu_do_dien_bien_truc_thang_dung_thu_tu_thoi_gian(
+    df_sach_mau: pd.DataFrame,
+    cau_hinh: CauHinhDuAn,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Kiểm tra trục X diễn biến theo tháng luôn tăng dần khi nhóm Cao có tháng sớm hơn."""
+    df_lech_thang = df_sach_mau.copy()
+    df_lech_thang.loc[df_lech_thang["country"] == "Gamma", "date"] = pd.Timestamp(
+        "2021-02-01"
+    )
+    df_lech_thang.loc[df_lech_thang["country"] == "Gamma", "thang"] = "2021-02"
+
+    nhan_truc_x: list[str] = []
+    savefig_goc = Figure.savefig
+
+    def _bat_nhan_truc_x(
+        fig: Figure,
+        *args: object,
+        **kwargs: object,
+    ) -> object:
+        nhan_truc_x.extend(lbl.get_text() for lbl in fig.axes[0].get_xticklabels())
+        return savefig_goc(fig, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Figure, "savefig", _bat_nhan_truc_x)
+
+    duong_dan = BoVeBieuDo(cau_hinh).ve_dien_bien_theo_thang(df_lech_thang, tmp_path)
+
+    assert nhan_truc_x == ["2021-02", "2021-06", "2022-01"]
+    assert duong_dan.is_file()
+    assert _doc_dpi_png(duong_dan) >= 150

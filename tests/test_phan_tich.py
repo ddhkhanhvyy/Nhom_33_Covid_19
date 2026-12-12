@@ -14,10 +14,10 @@ THU_MUC_SRC = THU_MUC_GOC / "src"
 if str(THU_MUC_SRC) not in sys.path:
     sys.path.insert(0, str(THU_MUC_SRC))
 
-from covid_19 import tong_hop, tra_loi_cau_hoi  # noqa: E402
-from covid_19.cau_hinh import CauHinhDuAn  # noqa: E402
-from covid_19.lop_co_so import DuLieuRongError, LoiDuAn, ThieuCotError  # noqa: E402
-from covid_19.phan_tich import BoPhanTichCovid  # noqa: E402
+from covid_19 import tong_hop, tra_loi_cau_hoi
+from covid_19.cau_hinh import CauHinhDuAn
+from covid_19.lop_co_so import DuLieuRongError, LoiDuAn, ThieuCotError
+from covid_19.phan_tich import BoPhanTichCovid
 
 TEP_CAU_HINH = THU_MUC_GOC / "cau_hinh.yaml"
 
@@ -98,10 +98,13 @@ def test_tong_hop_theo_quoc_gia_va_theo_thang(df_sach_mau: pd.DataFrame) -> None
 
 
 def test_tong_hop_bang_rong_phat_loi() -> None:
-    """Kiểm tra tong_hop() phát DuLieuRongError khi đầu vào rỗng hoặc toàn NaN."""
+    """Kiểm tra tong_hop() phát DuLieuRongError khi đầu vào rỗng, None hoặc toàn NaN."""
     with pytest.raises(DuLieuRongError) as loi_rong:
         tong_hop(pd.DataFrame(), ["nhom_thieu_dinh_duong"])
     assert isinstance(loi_rong.value, LoiDuAn)
+
+    with pytest.raises(DuLieuRongError):
+        tong_hop(None, ["nhom_thieu_dinh_duong"])  # type: ignore[arg-type]
 
     df_nan = pd.DataFrame({"country": [np.nan], "nhom_thieu_dinh_duong": [np.nan]})
     with pytest.raises(DuLieuRongError):
@@ -109,13 +112,16 @@ def test_tong_hop_bang_rong_phat_loi() -> None:
 
 
 def test_tong_hop_thieu_cot_phat_loi(df_sach_mau: pd.DataFrame) -> None:
-    """Kiểm tra tong_hop() phát ThieuCotError khi cột gom nhóm sai hoặc rỗng."""
+    """Kiểm tra tong_hop() phát ThieuCotError khi cột gom nhóm sai, rỗng hoặc sai kiểu."""
     with pytest.raises(ThieuCotError) as loi_cot:
         tong_hop(df_sach_mau, ["cot_khong_ton_tai"])
     assert isinstance(loi_cot.value, LoiDuAn)
 
     with pytest.raises(ThieuCotError):
         tong_hop(df_sach_mau, [])
+
+    with pytest.raises(ThieuCotError):
+        tong_hop(df_sach_mau, "nhom_thieu_dinh_duong")  # type: ignore[arg-type]
 
 
 def test_tong_hop_cot_bat_buoc_toan_nan_phat_loi(
@@ -178,7 +184,7 @@ def test_tra_loi_cau_hoi_thuoc_tinh_oop_va_ton_thuong_kep(
     df_sach_mau: pd.DataFrame,
     cau_hinh: CauHinhDuAn,
 ) -> None:
-    """Kiểm tra __len__, __repr__, so_quoc_gia và xac_dinh_nhom_ton_thuong_kep."""
+    """Kiểm tra __len__, __repr__, so_quoc_gia, ton thuong kep và khớp tra_loi_cau_hoi()."""
     bo_pt = BoPhanTichCovid(df_sach_mau, cau_hinh)
     assert len(bo_pt) == 5
     assert bo_pt.so_quoc_gia == 4
@@ -186,3 +192,50 @@ def test_tra_loi_cau_hoi_thuoc_tinh_oop_va_ton_thuong_kep(
 
     bang_kep = bo_pt.xac_dinh_nhom_ton_thuong_kep()
     assert list(bang_kep["country"]) == ["Delta", "Gamma"]
+
+    ket_qua = tra_loi_cau_hoi(df_sach_mau)
+    assert ket_qua["so_quoc_gia_ton_thuong_kep"] == len(bang_kep)
+
+
+def test_tra_loi_cau_hoi_ty_so_dat_moc_50pct_khac_none(
+    df_sach_mau: pd.DataFrame,
+) -> None:
+    """Kiểm tra chenh_lech_dat_moc_50pct_lan khi cả hai nhóm đều có nước đạt mốc 50%."""
+    df_dat_moc = df_sach_mau.copy()
+    df_dat_moc.loc[df_dat_moc["country"] == "Gamma", "ty_le_tiem_du_lieu"] = 60.0
+
+    ket_qua = tra_loi_cau_hoi(df_dat_moc)
+
+    # Nhóm Thấp: 2/2 = 100%, nhóm Cao: 1/2 = 50% -> chênh lệch đúng 2.0 lần.
+    assert ket_qua["ty_le_dat_moc_50pct_nhom_thap_pct"] == pytest.approx(100.0)
+    assert ket_qua["ty_le_dat_moc_50pct_nhom_cao_pct"] == pytest.approx(50.0)
+    assert ket_qua["chenh_lech_dat_moc_50pct_lan"] == pytest.approx(2.0)
+    assert ket_qua["so_quoc_gia_ton_thuong_kep"] == 1
+
+
+def test_tra_loi_cau_hoi_ton_thuong_kep_loai_quoc_gia_thieu_tiem(
+    df_sach_mau: pd.DataFrame,
+    cau_hinh: CauHinhDuAn,
+) -> None:
+    """Kiểm tra quốc gia nhóm Cao bị NaN tỷ lệ tiêm không bị liệt kê vào tổn thương kép."""
+    dong_nan = pd.DataFrame(
+        {
+            "country": ["Epsilon"],
+            "iso_code": ["EPS"],
+            "date": pd.to_datetime(["2022-01-01"]),
+            "people_vaccinated": [10000],
+            "people_fully_vaccinated": [np.nan],
+            "New_deaths": [5],
+            "population": [100000],
+            "ratio": [10.0],
+            "ty_le_tiem_du_lieu": [np.nan],
+            "thang": ["2022-01"],
+            "Undernourished": [30.0],
+            "nhom_thieu_dinh_duong": ["Cao (>=15%)"],
+        }
+    )
+    df_mo_rong = pd.concat([df_sach_mau, dong_nan], ignore_index=True)
+
+    bang_kep = BoPhanTichCovid(df_mo_rong, cau_hinh).xac_dinh_nhom_ton_thuong_kep()
+    assert list(bang_kep["country"]) == ["Delta", "Gamma"]
+    assert tra_loi_cau_hoi(df_mo_rong)["so_quoc_gia_ton_thuong_kep"] == 2
