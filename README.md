@@ -12,7 +12,20 @@ Trong giai đoạn 12/2020 – 03/2022, tỷ lệ bao phủ tiêm đủ liều v
 
 ## Cach chay
 
+<<<<<<< Updated upstream
 Đặt 2 tệp dữ liệu thô ở mục *Nguon du lieu* vào thư mục `data/raw/`, sau đó chạy lần lượt các lệnh sau tại thư mục gốc kho mã (Windows PowerShell):
+=======
+### 1. Chuẩn bị dữ liệu thô
+
+Hai tệp dữ liệu thô đã được đính kèm sẵn ở chế độ chỉ đọc trong thư mục `data/raw/` trên kho Git (nếu cần tải lại bản gốc, dùng các liên kết Kaggle ở mục *Nguon du lieu* và đặt nguyên bản vào đúng đường dẫn sau):
+
+- `data/raw/covid-vaccination-vs-death_ratio.csv`
+- `data/raw/Food_Supply_Quantity_kg_Data.csv`
+
+### 2. Tạo môi trường ảo, cài thư viện và chạy toàn bộ quy trình
+
+Chạy lần lượt các lệnh sau tại thư mục gốc kho mã (**Windows PowerShell**):
+>>>>>>> Stashed changes
 
 ```powershell
 python -m venv .venv
@@ -25,6 +38,7 @@ python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 
 ```
 Nhom_33_Covid_19/
+<<<<<<< Updated upstream
 |-- README.md
 |-- PHAN_CONG.md
 |-- requirements.txt
@@ -33,6 +47,16 @@ Nhom_33_Covid_19/
 |-- .gitignore
 |-- data/
 |   |-- raw/
+=======
+|-- README.md                           # Mo ta du an (du 8 muc H2 bat buoc)
+|-- PHAN_CONG.md                        # Bang phan cong va so commit tung thanh vien
+|-- requirements.txt                    # Danh sach thu vien phu thuoc da ghim phien ban
+|-- cau_hinh.yaml                       # Tap trung duong dan, nguong, anh xa va seed
+|-- chay.py                             # Diem vao CLI duy nhat va lop dieu phoi QuyTrinhPhanTich
+|-- .gitignore                          # Loai data/interim/, data/processed/, .venv/, __pycache__/, ket_qua/ (giu data/raw/)
+|-- data/
+|   |-- raw/                            # Du lieu goc, CHI DOC, theo doi tren kho Git, khong bao gio sua
+>>>>>>> Stashed changes
 |   |   |-- covid-vaccination-vs-death_ratio.csv
 |   |   `-- Food_Supply_Quantity_kg_Data.csv
 |   |-- external/
@@ -54,7 +78,11 @@ Nhom_33_Covid_19/
 |   |-- test_phan_tich.py
 |   `-- test_bieu_do.py
 |-- notebooks/
+<<<<<<< Updated upstream
 |   `-- 1.0-khao-sat-ban-dau.ipynb
+=======
+|   `-- 1.0-khao-sat-ban-dau.ipynb      # Notebook EDA kham pha du lieu tho ban dau (theo doi tren kho Git)
+>>>>>>> Stashed changes
 |-- ket_qua/
 |   |-- hinh/
 |   |-- bang/
@@ -179,7 +207,7 @@ class QuyTrinhPhanTich {
   -CauHinhDuAn _cau_hinh
   -dict~str, NapCsv~ _cac_bo_nap
   -dict~str, BoLamSachCoSo~ _cac_bo_lam_sach
-  -BoVeBieuDo _bo_ve_bieu_do
+  -BoVeBieuDo or None _bo_ve_bieu_do
   +chay_nap() dict~str, DataFrame~
   +chay_lam_sach() DataFrame
   +chay_phan_tich() dict~str, object~
@@ -211,4 +239,54 @@ BoVeBieuDo o-- CauHinhDuAn : dung cau hinh
 
 ## Ket qua chinh
 
+<<<<<<< Updated upstream
 ## Moi truong
+=======
+Toàn bộ con số dưới đây khớp chính xác với khóa `"ket_qua"` trong `ket_qua/tom_tat.json` và bảng tổng hợp `ket_qua/bang/b1_tong_hop_theo_nhom_dinh_duong.csv`, `ket_qua/bang/b2_nhom_ton_thuong_kep.csv` (trên tổng số `32.911` bản ghi sạch của `197` quốc gia/vùng lãnh thổ, `seed = 20262`):
+
+### 1. So sánh trực tiếp hai nhóm cực đoan (trả lời câu hỏi phân tích)
+
+| Chỉ số phân tích | Nhóm thiếu dinh dưỡng thấp (`< 5%`) | Nhóm thiếu dinh dưỡng cao (`>= 15%`) | Chênh lệch (Thấp / Cao) | Khóa tương ứng trong `tom_tat.json` |
+| :--- | :---: | :---: | :---: | :--- |
+| **Số quốc gia trong nhóm** | `66` | `35` | — | `so_quoc_gia_nhom_thap`, `so_quoc_gia_nhom_cao` |
+| **Tỷ lệ bao phủ tiêm đủ liều TB (%)** | `64,86%` | `23,42%` | **`2,77` lần** | `ty_le_bao_phu_vac_xin_nhom_thap_pct`, `ty_le_bao_phu_vac_xin_nhom_cao_pct`, `chenh_lech_bao_phu_vac_xin_lan` |
+| **Tỷ lệ quốc gia đạt mốc 50% tiêm đủ liều (%)** | `78,79%` *(52/66 nước)* | `14,29%` *(5/35 nước)* | **`5,52` lần** | `ty_le_dat_moc_50pct_nhom_thap_pct`, `ty_le_dat_moc_50pct_nhom_cao_pct`, `chenh_lech_dat_moc_50pct_lan` |
+| **Tỷ lệ tử vong COVID-19 TB (ca / 100.000 dân)** | `87,70` | `8,95` | **`9,80` lần** | `ty_le_tu_vong_tren_100k_nhom_thap`, `ty_le_tu_vong_tren_100k_nhom_cao`, `chenh_lech_tu_vong_lan` |
+| **Số quốc gia tổn thương kép** *(thiếu dinh dưỡng `>= 15%` và `< 50%` tiêm đủ liều)* | — | **`30`** *(chiếm `85,71%` nhóm cao)* | — | `so_quoc_gia_ton_thuong_kep` |
+
+### 2. Tổng hợp đầy đủ theo 4 nhóm thiếu dinh dưỡng (`b1_tong_hop_theo_nhom_dinh_duong.csv`)
+
+| Nhóm thiếu dinh dưỡng | Số quốc gia | Tiêm đủ liều TB (%) | Tiêm đủ liều trung vị (%) | Đạt mốc 50% (nước / %) | Tử vong / 100k dân TB | Tử vong / 100k dân trung vị | Tổng ca tử vong ghi nhận |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Thap (<5%)` | `66` | `64,86%` | `69,66%` | `52` (`78,79%`) | `87,70` | `74,92` | `2.484.218` |
+| `Trung binh (5-<15%)` | `53` | `44,30%` | `45,50%` | `24` (`45,28%`) | `37,46` | `13,87` | `763.958` |
+| `Cao (>=15%)` | `35` | `23,42%` | `17,06%` | `5` (`14,29%`) | `8,95` | `0,54` | `41.369` |
+| `Khong ro` | `43` | `53,77%` | `63,66%` | `26` (`60,47%`) | `18,74` | `5,37` | `5.460` |
+
+### 3. Diễn giải kết quả và giới hạn dữ liệu
+
+- **Khoảng cách tiếp cận vắc xin rất rõ rệt:** Nhóm quốc gia có an ninh lương thực tốt (`< 5%` thiếu dinh dưỡng) đạt tỷ lệ tiêm đủ liều trung bình `64,86%`, cao gấp **`2,77` lần** nhóm thiếu dinh dưỡng cao (`23,42%`). Xét khả năng đạt mốc mục tiêu `50%` dân số tiêm đủ liều, tỷ lệ ở nhóm thấp đạt `78,79%` (`52/66` nước), cao gấp **`5,52` lần** nhóm cao (`14,29%`, chỉ `5/35` nước).
+- **Nhóm tổn thương kép tập trung dày đặc:** Có tới **`30/35`** quốc gia thuộc nhóm thiếu dinh dưỡng cao rơi vào tình trạng tổn thương kép (`b2_nhom_ton_thuong_kep.csv`), với mức bao phủ tiêm đủ liều thấp nhất ghi nhận tại `Chad` (`0,89%`), `Haiti` (`0,97%`) và `Yemen` (`1,31%`).
+- **Nghịch lý tử vong ghi nhận & giới hạn diễn giải:** Tỷ lệ tử vong COVID-19 ghi nhận trung bình ở nhóm thiếu dinh dưỡng thấp (`87,70` ca / 100.000 dân) cao gấp **`9,80` lần** nhóm thiếu dinh dưỡng cao (`8,95` ca / 100.000 dân). Đây là con số thống kê mô tả trên dữ liệu báo cáo và **không hàm ý quan hệ nhân quả** rằng thiếu dinh dưỡng làm giảm tử vong: chênh lệch chịu ảnh hưởng mạnh từ các biến nhiễu ngoài dữ liệu như năng lực xét nghiệm và báo cáo ca tử vong hạn chế ở các nước thu nhập thấp, cấu trúc dân số trẻ hơn ở nhóm thiếu dinh dưỡng cao, cũng như tính không liên tục của chuỗi báo cáo ngày (`17,98%` bước nhảy `> 1` ngày; tổng ca tử vong chỉ cộng trên các ngày có báo cáo vắc xin).
+
+### 4. Các tệp sản phẩm đầu ra (sinh vào `ket_qua/` khi chạy quy trình)
+
+- **Tổng hợp & Nhật ký:** `ket_qua/tom_tat.json` (13 khóa chuẩn UTF-8), `ket_qua/nhat_ky.log`.
+- **Bảng số liệu CSV:**
+  - `ket_qua/bang/b1_tong_hop_theo_nhom_dinh_duong.csv` — Thống kê mô tả theo 4 nhóm thiếu dinh dưỡng.
+  - `ket_qua/bang/b2_nhom_ton_thuong_kep.csv` — Danh sách `30` quốc gia tổn thương kép.
+- **Biểu đồ PNG (150 dpi):**
+  - `ket_qua/hinh/h1_so_sanh_bao_phu_vac_xin.png` — So sánh tỷ lệ tiêm đủ liều trung bình và tỷ lệ quốc gia đạt mốc `50%` giữa các nhóm.
+  - `ket_qua/hinh/h2_dien_bien_theo_thang.png` — Diễn biến tỷ lệ bao phủ tiêm đủ liều theo từng tháng (`2020-12` đến `2022-03`).
+  - `ket_qua/hinh/h3_tuong_quan_dinh_duong_tu_vong.png` — Phân tán giữa tỷ lệ thiếu dinh dưỡng (%) và tỷ lệ tử vong COVID-19 (ca / 100.000 dân).
+  - `ket_qua/hinh/h4_nhom_ton_thuong_kep.png` — Top `15` quốc gia tổn thương kép có tỷ lệ tiêm đủ liều thấp nhất.
+
+*(Lưu ý: Thư mục `ket_qua/` được loại khỏi kho Git theo `.gitignore` và sẽ được tạo mới đầy đủ sau khi chạy `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml`.)*
+
+## Moi truong
+
+- **Phiên bản Python:** `Python 3.14.2` *(khớp khóa `"phien_ban_python": "3.14.2"` trong `ket_qua/tom_tat.json`)*
+- **Hệ điều hành đã chạy thử:** `Windows 11` (64-bit, kiến trúc `AMD64`, phiên bản `Windows-11-10.0.26300-SP0`), chạy thử trên `Windows PowerShell`
+- **Các thư viện cốt lõi đã kiểm thử:** `pandas==3.1.2`, `numpy==2.5.5`, `matplotlib==3.11.2`, `PyYAML==6.0.4`, `pytest==9.2.0`
+- **Tính tái lập & hiệu năng:** Hạt giống cố định `seed = 20262` trong [cau_hinh.yaml](cau_hinh.yaml); chạy toàn bộ quy trình `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` hoàn tất offline trong khoảng `~1,6 – 2,0` giây (mã thoát `0`, đáp ứng yêu cầu `< 5` phút); bộ kiểm thử `pytest -q` đi qua `99/99` ca kiểm thử offline.
+>>>>>>> Stashed changes
