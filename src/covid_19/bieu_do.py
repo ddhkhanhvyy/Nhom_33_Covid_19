@@ -65,7 +65,11 @@ class BoVeBieuDo:
         self._he_so_tu_vong: float = float(pt_cfg["he_so_tu_vong_dan_so"])
 
     def __repr__(self) -> str:
-        """Trả về chuỗi biểu diễn trạng thái bộ vẽ biểu đồ để ghi nhật ký."""
+        """Trả về chuỗi biểu diễn trạng thái bộ vẽ biểu đồ để ghi nhật ký.
+
+        Trả về:
+            Chuỗi gồm tên lớp, độ phân giải DPI, định dạng và kích thước mặc định.
+        """
         return (
             f"{self.__class__.__name__}("
             f"dpi={self._dpi}, dinh_dang={self._dinh_dang!r}, "
@@ -74,11 +78,18 @@ class BoVeBieuDo:
 
     @staticmethod
     def _kiem_tra_dau_vao(df: pd.DataFrame, thu_muc_ra: Path) -> Path:
-        """Kiểm tra bảng không rỗng và tạo sẵn thư mục đầu ra."""
+        """Kiểm tra bảng không rỗng, đường dẫn hợp lệ và tạo sẵn thư mục đầu ra."""
         if df is None or df.empty or bool(df.isna().all().all()):
             raise DuLieuRongError("Bang du lieu ve bieu do rong hoac toan NaN.")
+        if not isinstance(thu_muc_ra, (str, Path)) or not str(thu_muc_ra).strip():
+            raise LoiNapDuLieuError("Thu muc dau ra phai la chuoi hoac Path hop le.")
         duong_dan = Path(thu_muc_ra)
-        duong_dan.mkdir(parents=True, exist_ok=True)
+        try:
+            duong_dan.mkdir(parents=True, exist_ok=True)
+        except (OSError, ValueError) as exc:
+            raise LoiNapDuLieuError(
+                f"Khong the tao thu muc dau ra '{duong_dan}': {exc}"
+            ) from exc
         return duong_dan
 
     def _danh_sach_nhom_hien_thi(self) -> list[str]:
@@ -229,6 +240,11 @@ class BoVeBieuDo:
 
         Trả về:
             Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu các cột bắt buộc để tổng hợp và vẽ biểu đồ.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
@@ -247,6 +263,11 @@ class BoVeBieuDo:
 
         Trả về:
             Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng rỗng hoặc cột bắt buộc (quốc gia, tháng, tỷ lệ tiêm) toàn NaN.
+            ThieuCotError: Khi bảng thiếu cột cần thiết để vẽ diễn biến theo tháng.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
 
@@ -439,6 +460,11 @@ class BoVeBieuDo:
 
         Trả về:
             Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu cột thiếu dinh dưỡng hoặc cột bắt buộc.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
@@ -524,6 +550,11 @@ class BoVeBieuDo:
 
         Trả về:
             Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu các cột cần thiết để lọc nhóm tổn thương kép.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
@@ -538,6 +569,11 @@ class BoVeBieuDo:
 
         Trả về:
             Danh sách đối tượng Path trỏ tới các tệp PNG đã xuất.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu các cột cần thiết để vẽ biểu đồ.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
