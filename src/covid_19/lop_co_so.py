@@ -232,9 +232,7 @@ class BoLamSachCoSo(ABC):
             for ky_tu in ky_tu_nhieu:
                 if ky_tu:
                     co_ky_tu_nhieu |= chuoi.str.contains(str(ky_tu), regex=False)
-            return int(
-                (co_khoang_trang_thua | nam_trong_anh_xa | co_ky_tu_nhieu).sum()
-            )
+            return int((co_khoang_trang_thua | nam_trong_anh_xa | co_ky_tu_nhieu).sum())
 
         danh_muc_chuan_hoa = 0
         for cot in cot_quoc_gia:

@@ -506,4 +506,3 @@ def tai_cau_hinh_mac_dinh() -> CauHinhDuAn:
     if not duong_dan.is_file():
         duong_dan = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
     return CauHinhDuAn.tu_tep_yaml(duong_dan)
-

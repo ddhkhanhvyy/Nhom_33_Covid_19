@@ -45,9 +45,7 @@ class NapCsv:
                 "Duong dan tep nguon phai la chuoi hoac Path hop le."
             )
         if not isinstance(ma_hoa, str) or not ma_hoa.strip():
-            raise LoiNapDuLieuError(
-                "Bang ma ky tu (ma_hoa) phai la chuoi khong rong."
-            )
+            raise LoiNapDuLieuError("Bang ma ky tu (ma_hoa) phai la chuoi khong rong.")
         if cot_bat_buoc is None:
             cot_da_kiem: list[str] = []
         else:
@@ -242,4 +240,3 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     bo_nap.kiem_tra_cot_bat_buoc(df)
     logger.info("%r: nap %d dong, %d cot", bo_nap, len(df), len(df.columns))
     return df
-
