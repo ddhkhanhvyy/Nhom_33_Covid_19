@@ -143,14 +143,23 @@ def test_ve_bieu_do_thieu_cot_phat_loi(
         ve_bieu_do(df_thieu_dd, tmp_path)
 
 
-def test_ve_bieu_do_duong_dan_khong_hop_le(df_sach_mau: pd.DataFrame) -> None:
-    """Kiểm tra ve_bieu_do() phát LoiNapDuLieuError khi đường dẫn rỗng/sai kiểu."""
+def test_ve_bieu_do_duong_dan_khong_hop_le(
+    df_sach_mau: pd.DataFrame,
+    tmp_path: Path,
+) -> None:
+    """Kiểm tra ve_bieu_do() phát LoiNapDuLieuError khi đường dẫn rỗng/sai kiểu/là tệp."""
     with pytest.raises(LoiNapDuLieuError) as loi_rong:
         ve_bieu_do(df_sach_mau, "   ")
     assert isinstance(loi_rong.value, LoiDuAn)
 
     with pytest.raises(LoiNapDuLieuError):
         ve_bieu_do(df_sach_mau, None)  # type: ignore[arg-type]
+
+    tep_ton_tai = tmp_path / "khong_phai_thu_muc.txt"
+    tep_ton_tai.write_text("noi dung", encoding="utf-8")
+    with pytest.raises(LoiNapDuLieuError) as loi_la_tep:
+        ve_bieu_do(df_sach_mau, tep_ton_tai)
+    assert isinstance(loi_la_tep.value, LoiDuAn)
 
 
 def test_ve_bieu_do_categorical_va_khong_co_ton_thuong_kep(

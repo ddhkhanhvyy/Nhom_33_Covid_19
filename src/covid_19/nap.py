@@ -17,8 +17,8 @@ class NapCsv:
     """Nạp và kiểm tra tính hợp lệ ban đầu của tệp dữ liệu CSV.
 
     Thuộc tính:
-        duong_dan: Đường dẫn tới tệp CSV nguồn.
-        cot_bat_buoc: Danh sách tên cột bắt buộc sau chuẩn hóa.
+        duong_dan: Đường dẫn tới tệp CSV nguồn (chỉ đọc).
+        ten_nguon: Tên nguồn dữ liệu lấy từ tên tệp bỏ phần mở rộng (chỉ đọc).
         ma_hoa: Bảng mã ký tự khi đọc tệp CSV (mặc định 'utf-8-sig').
     """
 

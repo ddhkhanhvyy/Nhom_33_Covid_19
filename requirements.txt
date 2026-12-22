@@ -33,7 +33,6 @@ pytest==9.2.0
 python-dateutil==4.0.0
 PyYAML==6.0.4
 pyzmq==27.3.0
-ruff==0.17.6
 stack-data==0.6.3
 tornado==6.6.1
 traitlets==5.16.1
