@@ -148,7 +148,9 @@ class BoVeBieuDo:
                     gia_tri_1 = (
                         bang["ty_le_tiem_du_lieu_trung_binh"].fillna(0.0).to_numpy()
                     )
-                    cot_1 = ax1.bar(vi_tri, gia_tri_1, color=mau_sac, edgecolor="#333333")
+                    cot_1 = ax1.bar(
+                        vi_tri, gia_tri_1, color=mau_sac, edgecolor="#333333"
+                    )
                     ax1.axhline(
                         self._moc_bao_phu,
                         color="#333333",
@@ -569,4 +571,3 @@ def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
         raise LoiNapDuLieuError("Thu muc dau ra phai la chuoi hoac Path hop le.")
     cau_hinh = tai_cau_hinh_mac_dinh()
     return BoVeBieuDo(cau_hinh).ve_tat_ca(df, Path(thu_muc_ra))
-

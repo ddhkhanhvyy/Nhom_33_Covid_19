@@ -644,21 +644,17 @@ def main(argv: list[str] | None = None) -> int:
             quy_trinh.chay_bieu_do()
             print("[xong] bieu-do")
         elif args.giai_doan == "tat-ca":
-            quy_trinh.chay_tat_ca(
-                bao_cao_giai_doan=lambda gd: print(f"[xong] {gd}")
-            )
+            quy_trinh.chay_tat_ca(bao_cao_giai_doan=lambda gd: print(f"[xong] {gd}"))
             print("[xong] tat-ca")
 
         return 0
     except LoiDuAn as loi:
         if logging.getLogger().handlers:
             logger.error("Loi nghiep vu o giai doan '%s': %s", args.giai_doan, loi)
-        print(f"[loi] {loi}", file=sys.stderr)
         return 1
-    except Exception as loi:
+    except Exception:
         if logging.getLogger().handlers:
             logger.exception("Loi he thong khong mong muon")
-        print(f"[loi] Loi khong mong muon: {loi}", file=sys.stderr)
         return 1
     finally:
         _dong_nhat_ky()

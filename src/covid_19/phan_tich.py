@@ -326,9 +326,7 @@ class BoPhanTichCovid:
             else None
         )
         bao_phu_cao_goc = (
-            dong_cao["ty_le_tiem_du_lieu_trung_binh"]
-            if dong_cao is not None
-            else None
+            dong_cao["ty_le_tiem_du_lieu_trung_binh"] if dong_cao is not None else None
         )
         dat_moc_thap_goc = (
             dong_thap["ty_le_dat_moc_50pct"] if dong_thap is not None else None
@@ -411,4 +409,3 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     """
     cau_hinh = tai_cau_hinh_mac_dinh()
     return BoPhanTichCovid(df, cau_hinh).tra_loi_cau_hoi()
-

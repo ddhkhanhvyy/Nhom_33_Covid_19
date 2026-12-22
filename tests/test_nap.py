@@ -143,8 +143,7 @@ def test_nap_du_lieu_thieu_cot_bat_buoc_food(tmp_path: Path) -> None:
     """Phát ThieuCotError nêu rõ tên tệp và cột thiếu khi tệp Food thiếu cột bắt buộc."""
     # Thiếu cột bắt buộc `Undernourished`.
     noi_dung = (
-        "Country,Obesity,Animal Products,Vegetal Products\n"
-        "Vietnam,2.1,12.5,37.5\n"
+        "Country,Obesity,Animal Products,Vegetal Products\nVietnam,2.1,12.5,37.5\n"
     )
     tep_thieu = _ghi_csv_mau(tmp_path / "food_thieu_cot.csv", noi_dung)
 

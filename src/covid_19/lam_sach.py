@@ -65,7 +65,9 @@ class LamSachCovid(BoLamSachCoSo):
 
         sach = df.copy()
         sach = sach.drop(columns=ghep.get("cot_loai_bo_covid", []), errors="ignore")
-        sach[quoc_gia] = _chuan_hoa_quoc_gia(sach[quoc_gia], du_lieu_goc["chuan_hoa_danh_muc"])
+        sach[quoc_gia] = _chuan_hoa_quoc_gia(
+            sach[quoc_gia], du_lieu_goc["chuan_hoa_danh_muc"]
+        )
         sach[ma_iso] = sach[ma_iso].astype(str).mask(sach[ma_iso].isna()).str.strip()
 
         sach[ngay] = pd.to_datetime(
@@ -74,12 +76,15 @@ class LamSachCovid(BoLamSachCoSo):
             errors="coerce",
         ).astype("datetime64[ns]")
         trong_ky = sach[ngay].between(
-            pd.to_datetime(nguong["ngay_bat_dau"]), pd.to_datetime(nguong["ngay_ket_thuc"])
+            pd.to_datetime(nguong["ngay_bat_dau"]),
+            pd.to_datetime(nguong["ngay_ket_thuc"]),
         )
         so_ngoai_ky = int((~trong_ky).sum())
         sach = sach[trong_ky]
         so_trong_ky = len(sach)
-        sach = sach.drop_duplicates(subset=ghep["khoa_khu_trung_covid"]).reset_index(drop=True)
+        sach = sach.drop_duplicates(subset=ghep["khoa_khu_trung_covid"]).reset_index(
+            drop=True
+        )
         so_trung = so_trong_ky - len(sach)
 
         san_tu_vong = nguong["new_deaths_toi_thieu"]
@@ -178,7 +183,9 @@ class LamSachFood(BoLamSachCoSo):
 
         la_bang_ghep = ghep["khoa_trai_covid"] in df.columns
         cot_can_kiem = [
-            c for c in ghep["cot_bat_buoc_food"] if not (la_bang_ghep and c == khoa_food)
+            c
+            for c in ghep["cot_bat_buoc_food"]
+            if not (la_bang_ghep and c == khoa_food)
         ]
         _kiem_tra_cot(df, cot_can_kiem)
         self.kiem_tra_cot_toan_thieu(df, cot_can_kiem)
@@ -189,7 +196,9 @@ class LamSachFood(BoLamSachCoSo):
             sach[khoa_food] = _chuan_hoa_quoc_gia(
                 sach[khoa_food], du_lieu_goc["chuan_hoa_danh_muc"]
             )
-            sach = sach.drop_duplicates(subset=ghep["khoa_khu_trung_food"]).reset_index(drop=True)
+            sach = sach.drop_duplicates(subset=ghep["khoa_khu_trung_food"]).reset_index(
+                drop=True
+            )
             so_trung = len(df) - len(sach)
 
         chuoi_nguong = str(nguong["chuoi_nguong_thap"]).strip()
@@ -204,9 +213,7 @@ class LamSachFood(BoLamSachCoSo):
         la_chuoi_nguong = (
             cot_goc.astype(str).mask(cot_goc.isna()).str.strip() == chuoi_nguong
         )
-        ty_le = pd.to_numeric(
-            cot_goc.mask(la_bool | la_chuoi_nguong), errors="coerce"
-        )
+        ty_le = pd.to_numeric(cot_goc.mask(la_bool | la_chuoi_nguong), errors="coerce")
         ty_le = ty_le.mask(la_chuoi_nguong, thay_the)
         ty_le = ty_le.where((ty_le >= 0.0) & (ty_le <= 100.0)).astype("float64")
         sach[cot_thieu_dd] = ty_le
@@ -287,4 +294,3 @@ def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
     """
     cau_hinh = tai_cau_hinh_mac_dinh()
     return LamSachCovid(cau_hinh).thong_ke_lam_sach(truoc, sau)
-
