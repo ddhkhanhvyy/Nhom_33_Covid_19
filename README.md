@@ -84,7 +84,7 @@ Nhom_33_Covid_19/
 |-- requirements.txt                    # Danh sach thu vien phu thuoc da ghim phien ban
 |-- cau_hinh.yaml                       # Tap trung duong dan, nguong, anh xa va seed
 |-- chay.py                             # Diem vao CLI duy nhat va lop dieu phoi QuyTrinhPhanTich
-|-- .gitignore                          # Loai data/interim/, data/processed/, .venv/, __pycache__/, ket_qua/ (giu data/raw/)
+|-- .gitignore                          # Loai data/interim/, data/processed/, .venv/, __pycache__/, ket_qua/ (giu data/raw/, data/external/)
 |-- data/
 |   |-- raw/                            # Du lieu goc, CHI DOC, theo doi tren kho Git, khong bao gio sua
 |   |   |-- covid-vaccination-vs-death_ratio.csv
@@ -344,4 +344,4 @@ Toàn bộ con số dưới đây khớp chính xác với khóa `"ket_qua"` tro
 - **Phiên bản Python:** `Python 3.14.2` *(khớp khóa `"phien_ban_python": "3.14.2"` trong `ket_qua/tom_tat.json`)*
 - **Hệ điều hành đã chạy thử:** `Windows 11` (64-bit, kiến trúc `AMD64`, phiên bản `Windows-11-10.0.26300-SP0`), chạy thử trên `Windows PowerShell`
 - **Các thư viện cốt lõi đã kiểm thử:** `pandas==3.1.2`, `numpy==2.5.5`, `matplotlib==3.11.2`, `PyYAML==6.0.4`, `pytest==9.2.0`
-- **Tính tái lập & hiệu năng:** Hạt giống cố định `seed = 20262` trong [cau_hinh.yaml](cau_hinh.yaml); chạy toàn bộ quy trình `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` hoàn tất offline trong khoảng `~1,6 – 2,0` giây (mã thoát `0`, đáp ứng yêu cầu `< 5` phút); bộ kiểm thử `pytest -q` đi qua `99/99` ca kiểm thử offline.
+- **Tính tái lập & hiệu năng:** Hạt giống cố định `seed = 20262` trong [cau_hinh.yaml](cau_hinh.yaml); chạy toàn bộ quy trình `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` hoàn tất offline trong khoảng `~1,7 – 3,0` giây (mã thoát `0`, đáp ứng yêu cầu `< 5` phút); bộ kiểm thử `pytest -q` đi qua `99/99` ca kiểm thử offline.
