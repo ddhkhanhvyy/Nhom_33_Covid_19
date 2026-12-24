@@ -64,11 +64,19 @@ class BoPhanTichCovid:
         self._bang_cap_quoc_gia: pd.DataFrame | None = None
 
     def __len__(self) -> int:
-        """Trả về tổng số bản ghi trong bảng dữ liệu sạch."""
+        """Trả về tổng số bản ghi trong bảng dữ liệu sạch.
+
+        Trả về:
+            Số dòng hiện có của bảng dữ liệu đầu vào.
+        """
         return len(self._df)
 
     def __repr__(self) -> str:
-        """Trả về chuỗi mô tả trạng thái đối tượng phục vụ ghi nhật ký."""
+        """Trả về chuỗi mô tả trạng thái đối tượng phục vụ ghi nhật ký.
+
+        Trả về:
+            Chuỗi gồm tên lớp, số dòng dữ liệu và số quốc gia duy nhất.
+        """
         return (
             f"{self.__class__.__name__}("
             f"so_dong={len(self._df)}, so_quoc_gia={self.so_quoc_gia})"
@@ -76,7 +84,11 @@ class BoPhanTichCovid:
 
     @property
     def so_quoc_gia(self) -> int:
-        """Trả về số lượng quốc gia duy nhất trong bảng dữ liệu."""
+        """Trả về số lượng quốc gia duy nhất trong bảng dữ liệu.
+
+        Trả về:
+            Số nguyên là số quốc gia/vùng lãnh thổ khác nhau (bỏ qua NaN).
+        """
         return int(self._df[self._khoa_quoc_gia].nunique(dropna=True))
 
     def _kiem_tra_cot(self, danh_sach_cot: list[str]) -> None:
@@ -250,6 +262,10 @@ class BoPhanTichCovid:
         Trả về:
             Bảng danh sách các quốc gia thuộc nhóm thiếu dinh dưỡng cao (>= ngưỡng cao)
             đồng thời chưa đạt mốc bao phủ tiêm đủ liều mục tiêu (mặc định 50%).
+
+        Ngoại lệ:
+            ThieuCotError: Khi bảng thiếu các cột bắt buộc để tính chỉ số cấp quốc gia.
+            DuLieuRongError: Khi có cột bắt buộc toàn giá trị thiếu (NaN).
         """
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
@@ -302,6 +318,10 @@ class BoPhanTichCovid:
             Từ điển kết quả gồm các chỉ số so sánh giữa nhóm thiếu dinh dưỡng thấp
             và nhóm thiếu dinh dưỡng cao (tỷ lệ bao phủ tiêm đủ liều, tỷ lệ đạt mốc
             mục tiêu, tỷ lệ tử vong trên 100.000 dân và số lần chênh lệch).
+
+        Ngoại lệ:
+            ThieuCotError: Khi bảng thiếu các cột bắt buộc để tổng hợp kết quả.
+            DuLieuRongError: Khi có cột bắt buộc toàn giá trị thiếu (NaN).
         """
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         bang_nhom = self.tong_hop([cot_nhom])

@@ -21,14 +21,17 @@ def _kiem_tra_cot(df: pd.DataFrame, cot_bat_buoc: list[str]) -> None:
         raise ThieuCotError(f"Bang du lieu thieu cot bat buoc: {cot_thieu}.")
 
 
-def _chuan_hoa_quoc_gia(cot: pd.Series, quy_tac: dict[str, Any]) -> pd.Series:
+def _chuan_hoa_quoc_gia(
+    cot: pd.Series,
+    ky_tu_nhieu: list[str],
+    anh_xa: dict[str, str],
+) -> pd.Series:
     """Xóa ký tự nhiễu, khoảng trắng thừa rồi ánh xạ tên quốc gia; ô thiếu giữ nguyên."""
     ket_qua = cot.astype(str).mask(cot.isna())
-    for ky_tu in quy_tac["ky_tu_nhieu_can_xoa"]:
+    for ky_tu in ky_tu_nhieu:
         if ky_tu:
             ket_qua = ket_qua.str.replace(str(ky_tu), "", regex=False)
     ket_qua = ket_qua.str.strip()
-    anh_xa = quy_tac["anh_xa_ten_quoc_gia"]
     if anh_xa:
         ket_qua = ket_qua.replace(anh_xa)
     return ket_qua
@@ -66,7 +69,9 @@ class LamSachCovid(BoLamSachCoSo):
         sach = df.copy()
         sach = sach.drop(columns=ghep.get("cot_loai_bo_covid", []), errors="ignore")
         sach[quoc_gia] = _chuan_hoa_quoc_gia(
-            sach[quoc_gia], du_lieu_goc["chuan_hoa_danh_muc"]
+            sach[quoc_gia],
+            du_lieu_goc["chuan_hoa_danh_muc"]["ky_tu_nhieu_can_xoa"],
+            self._cau_hinh.anh_xa_quoc_gia,
         )
         sach[ma_iso] = sach[ma_iso].astype(str).mask(sach[ma_iso].isna()).str.strip()
 
@@ -194,7 +199,9 @@ class LamSachFood(BoLamSachCoSo):
         so_trung = 0
         if not la_bang_ghep:
             sach[khoa_food] = _chuan_hoa_quoc_gia(
-                sach[khoa_food], du_lieu_goc["chuan_hoa_danh_muc"]
+                sach[khoa_food],
+                du_lieu_goc["chuan_hoa_danh_muc"]["ky_tu_nhieu_can_xoa"],
+                self._cau_hinh.anh_xa_quoc_gia,
             )
             sach = sach.drop_duplicates(subset=ghep["khoa_khu_trung_food"]).reset_index(
                 drop=True
@@ -205,17 +212,18 @@ class LamSachFood(BoLamSachCoSo):
         thay_the = float(nguong["gia_tri_thay_the_nguong_thap"])
         cot_goc = sach[cot_thieu_dd]
         if pd.api.types.is_bool_dtype(cot_goc):
-            la_bool = pd.Series(True, index=cot_goc.index)
-        elif cot_goc.dtype == object:
-            la_bool = cot_goc.map(lambda gt: isinstance(gt, bool))
+            ty_le = pd.Series(np.nan, index=cot_goc.index, dtype="float64")
         else:
-            la_bool = pd.Series(False, index=cot_goc.index)
-        la_chuoi_nguong = (
-            cot_goc.astype(str).mask(cot_goc.isna()).str.strip() == chuoi_nguong
-        )
-        ty_le = pd.to_numeric(cot_goc.mask(la_bool | la_chuoi_nguong), errors="coerce")
-        ty_le = ty_le.mask(la_chuoi_nguong, thay_the)
-        ty_le = ty_le.where((ty_le >= 0.0) & (ty_le <= 100.0)).astype("float64")
+            if cot_goc.dtype == object:
+                la_bool = cot_goc.map(lambda gt: isinstance(gt, bool))
+                cot_khong_bool = cot_goc.mask(la_bool)
+            else:
+                cot_khong_bool = cot_goc
+            bang_quy_doi = {
+                gt: self.chuan_hoa_gia_tri_nguong(gt, thay_the, chuoi_nguong)
+                for gt in cot_khong_bool.dropna().unique()
+            }
+            ty_le = cot_khong_bool.map(bang_quy_doi).astype("float64")
         sach[cot_thieu_dd] = ty_le
 
         nhan = nguong["nhan_nhom"]
