@@ -67,7 +67,7 @@ def _chuyen_doi_json(gia_tri: Any) -> Any:
         Giá trị tương ứng có thể ghi bằng json.dump.
 
     Ngoại lệ:
-        TypeError: Khi không hỗ trợ tuần tự hóa kiểu dữ liệu đầu vào.
+        LoiDuAn: Khi không hỗ trợ tuần tự hóa kiểu dữ liệu đầu vào.
     """
     if isinstance(gia_tri, Path):
         return gia_tri.as_posix()
@@ -76,7 +76,7 @@ def _chuyen_doi_json(gia_tri: Any) -> Any:
         if isinstance(gia_tri, float) and not math.isfinite(gia_tri):
             return None
         return gia_tri
-    raise TypeError(f"Khong the tuan tu hoa kieu {type(gia_tri).__name__} sang JSON.")
+    raise LoiDuAn(f"Khong the tuan tu hoa kieu {type(gia_tri).__name__} sang JSON.")
 
 
 def _lam_sach_json(gia_tri: Any) -> Any:
@@ -543,7 +543,11 @@ class QuyTrinhPhanTich:
                 f"Khong the ghi tep tom tat JSON tai '{tep_tom_tat}': {exc}"
             ) from exc
 
-        logger.info("Da ghi tep tom tat JSON tai '%s'.", tep_tom_tat)
+        logger.info(
+            "Da ghi tep tom tat JSON tai '%s' (thu muc ket qua: '%s').",
+            tep_tom_tat,
+            self._cau_hinh.duong_dan_ket_qua,
+        )
         return tep_tom_tat
 
     def chay_tat_ca(
@@ -558,6 +562,9 @@ class QuyTrinhPhanTich:
 
         Trả về:
             Từ điển kết quả trả lời câu hỏi phân tích.
+
+        Ngoại lệ:
+            LoiDuAn: Khi bất kỳ giai đoạn nào phát sinh lỗi dữ liệu, cấu hình hoặc I/O.
         """
         bat_dau = time.perf_counter()
 
@@ -620,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cau_hinh = CauHinhDuAn.tu_tep_yaml(Path(args.cau_hinh))
+        cau_hinh.duong_dan_ket_qua.mkdir(parents=True, exist_ok=True)
         tep_log = Path(cau_hinh.du_lieu_goc["duong_dan"]["tep_nhat_ky"])
         thiet_lap_nhat_ky(tep_log)
         co_dinh_hat_giong(cau_hinh.seed)
@@ -651,10 +659,12 @@ def main(argv: list[str] | None = None) -> int:
     except LoiDuAn as loi:
         if logging.getLogger().handlers:
             logger.error("Loi nghiep vu o giai doan '%s': %s", args.giai_doan, loi)
+        print(f"[loi] {loi}", file=sys.stderr)
         return 1
-    except Exception:
+    except Exception as loi:
         if logging.getLogger().handlers:
             logger.exception("Loi he thong khong mong muon")
+        print(f"[loi] Loi khong mong muon: {loi}", file=sys.stderr)
         return 1
     finally:
         _dong_nhat_ky()

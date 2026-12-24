@@ -124,12 +124,27 @@ class BoVeBieuDo:
 
         return f" ({_doi_dinh_dang(cac_thang[0])} - {_doi_dinh_dang(cac_thang[-1])})"
 
-    def _ve_so_sanh_tu_phan_tich(
+    def ve_so_sanh_bao_phu_vac_xin(
         self,
-        bo_pt: BoPhanTichCovid,
-        thu_muc: Path,
+        df: pd.DataFrame,
+        thu_muc_ra: Path,
     ) -> Path:
-        """Dựng biểu đồ h1 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
+        """Vẽ biểu đồ cột so sánh tỷ lệ bao phủ tiêm đủ liều và tỷ lệ đạt mốc 50%.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu các cột bắt buộc để tổng hợp và vẽ biểu đồ.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         bang = bo_pt.tong_hop([cot_nhom])
 
@@ -226,29 +241,6 @@ class BoVeBieuDo:
 
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
-
-    def ve_so_sanh_bao_phu_vac_xin(
-        self,
-        df: pd.DataFrame,
-        thu_muc_ra: Path,
-    ) -> Path:
-        """Vẽ biểu đồ cột so sánh tỷ lệ bao phủ tiêm đủ liều và tỷ lệ đạt mốc 50%.
-
-        Tham số:
-            df: Bảng dữ liệu sạch đã hợp nhất.
-            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
-
-        Trả về:
-            Đường dẫn tệp PNG đã lưu.
-
-        Ngoại lệ:
-            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
-            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
-            ThieuCotError: Khi bảng thiếu các cột bắt buộc để tổng hợp và vẽ biểu đồ.
-        """
-        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        return self._ve_so_sanh_tu_phan_tich(bo_pt, thu_muc)
 
     def ve_dien_bien_theo_thang(
         self,
@@ -371,13 +363,27 @@ class BoVeBieuDo:
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
 
-    def _ve_tuong_quan_tu_phan_tich(
+    def ve_tuong_quan_dinh_duong_tu_vong(
         self,
-        bo_pt: BoPhanTichCovid,
         df: pd.DataFrame,
-        thu_muc: Path,
+        thu_muc_ra: Path,
     ) -> Path:
-        """Dựng biểu đồ h3 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
+        """Vẽ biểu đồ phân tán giữa tỷ lệ thiếu dinh dưỡng và tỷ lệ tử vong COVID-19.
+
+        Tham số:
+            df: Bảng dữ liệu sạch đã hợp nhất.
+            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
+
+        Trả về:
+            Đường dẫn tệp PNG đã lưu.
+
+        Ngoại lệ:
+            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
+            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
+            ThieuCotError: Khi bảng thiếu cột thiếu dinh dưỡng hoặc cột bắt buộc.
+        """
+        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
+        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
         cot_thieu_dd = self._cot_nv["thieu_dinh_duong"]
         cot_nhom = self._cot_moi["nhom_thieu_dinh_duong"]
         cot_tv_100k = self._cot_moi["ty_le_tu_vong_tren_100k"]
@@ -447,12 +453,12 @@ class BoVeBieuDo:
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
 
-    def ve_tuong_quan_dinh_duong_tu_vong(
+    def ve_nhom_ton_thuong_kep(
         self,
         df: pd.DataFrame,
         thu_muc_ra: Path,
     ) -> Path:
-        """Vẽ biểu đồ phân tán giữa tỷ lệ thiếu dinh dưỡng và tỷ lệ tử vong COVID-19.
+        """Vẽ biểu đồ thanh ngang các quốc gia thuộc nhóm tổn thương kép.
 
         Tham số:
             df: Bảng dữ liệu sạch đã hợp nhất.
@@ -464,18 +470,10 @@ class BoVeBieuDo:
         Ngoại lệ:
             LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
             DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
-            ThieuCotError: Khi bảng thiếu cột thiếu dinh dưỡng hoặc cột bắt buộc.
+            ThieuCotError: Khi bảng thiếu các cột cần thiết để lọc nhóm tổn thương kép.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
         bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        return self._ve_tuong_quan_tu_phan_tich(bo_pt, df, thu_muc)
-
-    def _ve_ton_thuong_kep_tu_phan_tich(
-        self,
-        bo_pt: BoPhanTichCovid,
-        thu_muc: Path,
-    ) -> Path:
-        """Dựng biểu đồ h4 từ đối tượng BoPhanTichCovid đã khởi tạo sẵn."""
         cot_tiem_du = self._cot_moi["ty_le_tiem_du_lieu"]
         bang_kep = bo_pt.xac_dinh_nhom_ton_thuong_kep().head(self._top_n_kep)
 
@@ -537,29 +535,6 @@ class BoVeBieuDo:
         logger.info("%r: da xuat bieu do '%s'.", self, duong_dan)
         return duong_dan
 
-    def ve_nhom_ton_thuong_kep(
-        self,
-        df: pd.DataFrame,
-        thu_muc_ra: Path,
-    ) -> Path:
-        """Vẽ biểu đồ thanh ngang các quốc gia thuộc nhóm tổn thương kép.
-
-        Tham số:
-            df: Bảng dữ liệu sạch đã hợp nhất.
-            thu_muc_ra: Thư mục lưu tệp ảnh PNG đầu ra.
-
-        Trả về:
-            Đường dẫn tệp PNG đã lưu.
-
-        Ngoại lệ:
-            LoiNapDuLieuError: Khi thư mục đầu ra không hợp lệ hoặc không thể tạo.
-            DuLieuRongError: Khi bảng dữ liệu rỗng hoặc cột bắt buộc toàn NaN.
-            ThieuCotError: Khi bảng thiếu các cột cần thiết để lọc nhóm tổn thương kép.
-        """
-        thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
-        return self._ve_ton_thuong_kep_tu_phan_tich(bo_pt, thu_muc)
-
     def ve_tat_ca(self, df: pd.DataFrame, thu_muc_ra: Path) -> list[Path]:
         """Vẽ toàn bộ 4 biểu đồ phân tích cốt lõi và trả về danh sách đường dẫn PNG.
 
@@ -576,12 +551,11 @@ class BoVeBieuDo:
             ThieuCotError: Khi bảng thiếu các cột cần thiết để vẽ biểu đồ.
         """
         thu_muc = self._kiem_tra_dau_vao(df, thu_muc_ra)
-        bo_pt = BoPhanTichCovid(df, self._cau_hinh)
         danh_sach = [
-            self._ve_so_sanh_tu_phan_tich(bo_pt, thu_muc),
+            self.ve_so_sanh_bao_phu_vac_xin(df, thu_muc),
             self.ve_dien_bien_theo_thang(df, thu_muc),
-            self._ve_tuong_quan_tu_phan_tich(bo_pt, df, thu_muc),
-            self._ve_ton_thuong_kep_tu_phan_tich(bo_pt, thu_muc),
+            self.ve_tuong_quan_dinh_duong_tu_vong(df, thu_muc),
+            self.ve_nhom_ton_thuong_kep(df, thu_muc),
         ]
         logger.info("%r: da ve tong cong %d bieu do.", self, len(danh_sach))
         return danh_sach
